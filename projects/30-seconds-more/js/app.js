@@ -27,16 +27,6 @@
     const wrapper = document.createElement('div');
     wrapper.className = 'topic-checkboxes';
 
-    const allLabel = document.createElement('label');
-    allLabel.className = 'topic-chip';
-    const allCb = document.createElement('input');
-    allCb.type = 'checkbox';
-    allCb.value = 'all';
-    allCb.checked = false;
-    allLabel.appendChild(allCb);
-    allLabel.appendChild(document.createTextNode(' Alle Topics'));
-    wrapper.appendChild(allLabel);
-
     const kidsLabel = document.createElement('label');
     kidsLabel.className = 'topic-chip kids selected';
     const kidsCb = document.createElement('input');
@@ -65,6 +55,16 @@
     const spacer = document.createElement('div');
     spacer.className = 'topic-spacer';
     wrapper.appendChild(spacer);
+
+    const allLabel = document.createElement('label');
+    allLabel.className = 'topic-chip';
+    const allCb = document.createElement('input');
+    allCb.type = 'checkbox';
+    allCb.value = 'all';
+    allCb.checked = false;
+    allLabel.appendChild(allCb);
+    allLabel.appendChild(document.createTextNode(' Alle Topics'));
+    wrapper.appendChild(allLabel);
 
     otherTopics.forEach(t => {
       const label = document.createElement('label');
