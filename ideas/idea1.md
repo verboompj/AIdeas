@@ -10,7 +10,8 @@ automated 30 seconds questionson a SWA
 
 want to use this for other games too - for now 30 seconds
 
-called "30 seconds more"
+website called "30 seconds more" clear that its an extension of , not a replacement of the original
+
 
 ## Rough Solution
 <!-- How might this be solved? Keep it brief. -->
