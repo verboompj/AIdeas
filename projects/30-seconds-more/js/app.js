@@ -37,9 +37,19 @@
     allLabel.appendChild(document.createTextNode(' Alles'));
     wrapper.appendChild(allLabel);
 
+    const kidsLabel = document.createElement('label');
+    kidsLabel.className = 'topic-chip kids';
+    const kidsCb = document.createElement('input');
+    kidsCb.type = 'checkbox';
+    kidsCb.value = 'kids';
+    kidsCb.checked = false;
+    kidsLabel.appendChild(kidsCb);
+    kidsLabel.appendChild(document.createTextNode(' Kids'));
+    wrapper.appendChild(kidsLabel);
+
     topics.forEach(t => {
       const label = document.createElement('label');
-      label.className = 'topic-chip selected';
+      label.className = 'topic-chip selected' + (t.kids ? ' kids' : '');
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.value = t.id;
@@ -49,6 +59,20 @@
       wrapper.appendChild(label);
     });
 
+    function updatePresetStates() {
+      const topicBoxes = wrapper.querySelectorAll('input:not([value="all"]):not([value="kids"])');
+      const allBox = wrapper.querySelector('input[value="all"]');
+      const kidsBox = wrapper.querySelector('input[value="kids"]');
+      const allChecked = [...topicBoxes].every(c => c.checked);
+      allBox.checked = allChecked;
+      allBox.parentElement.classList.toggle('selected', allChecked);
+      const kidsIds = topics.filter(t => t.kids).map(t => t.id);
+      const kidsAllChecked = [...topicBoxes].filter(c => kidsIds.includes(c.value)).every(c => c.checked);
+      const nonKidsAllUnchecked = [...topicBoxes].filter(c => !kidsIds.includes(c.value)).every(c => !c.checked);
+      kidsBox.checked = kidsAllChecked && nonKidsAllUnchecked;
+      kidsBox.parentElement.classList.toggle('selected', kidsBox.checked);
+    }
+
     wrapper.addEventListener('change', (e) => {
       const cb = e.target;
       if (cb.value === 'all') {
@@ -57,13 +81,22 @@
           c.checked = checked;
           c.parentElement.classList.toggle('selected', checked);
         });
+      } else if (cb.value === 'kids') {
+        const kidsIds = topics.filter(t => t.kids).map(t => t.id);
+        const checked = cb.checked;
+        wrapper.querySelectorAll('input:not([value="all"]):not([value="kids"])').forEach(c => {
+          if (checked) {
+            c.checked = kidsIds.includes(c.value);
+          } else {
+            if (kidsIds.includes(c.value)) c.checked = false;
+          }
+          c.parentElement.classList.toggle('selected', c.checked);
+        });
+        cb.parentElement.classList.toggle('selected', checked);
+        updatePresetStates();
       } else {
         cb.parentElement.classList.toggle('selected', cb.checked);
-        const allBox = wrapper.querySelector('input[value="all"]');
-        const allTopicBoxes = wrapper.querySelectorAll('input:not([value="all"])');
-        const allChecked = [...allTopicBoxes].every(c => c.checked);
-        allBox.checked = allChecked;
-        allBox.parentElement.classList.toggle('selected', allChecked);
+        updatePresetStates();
       }
       loadSelectedWords();
     });

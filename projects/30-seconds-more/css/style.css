@@ -56,6 +56,15 @@ h1 {
   border-color: #e94560;
 }
 
+.topic-chip.kids {
+  border-color: #f5a623;
+}
+
+.topic-chip.kids.selected {
+  background: #f5a623;
+  border-color: #f5a623;
+}
+
 .topic-chip input[type="checkbox"] {
   display: none;
 }
