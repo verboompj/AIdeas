@@ -7,15 +7,35 @@
 ## Problem / Opportunity
 <!-- What's the pain point or opportunity? -->
 automated 30 seconds questionson a SWA
-Topics like Disney, Drawing, Movies, Top 2000, Games, Kpop, Netflix, Youtube, 
+
+want to use this for other games too - for now 30 seconds
+
+called "30 seconds more"
+
 ## Rough Solution
 <!-- How might this be solved? Keep it brief. -->
-Static webapp, buttons for the 6 colours and matched questions
-also button randomizer
 
-Answers mapped in a table
-Azure Table storage maybe
+Static WebApp 
 
+Needs to show 6 random words out of the stored words.
+
+Topics like Disney, Movies, Top 2000, Games, Kpop, Netflix, Youtube (dutch), Dutch celebreties, years 2000 - now
+
+lets structure these topics in a json somewhere , and use internet searches to lookup words and place in a form of storage , a table or json per topic 
+
+There needs to be a timer counting down to 30 secionds 
+We should add a pause button 
+
+also button randomizer for new words
+words should not be used twice per session 
+
+and a next turn button that effectively runs over in new words for a new player
+
+
+
+Words stored in an Azure Table or Blob in JSON ?
+
+dns name registered: 
 30secondsmore.com 
 
 
