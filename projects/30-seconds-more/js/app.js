@@ -1,5 +1,6 @@
 (() => {
   let topics = [];
+  let topicWordsCache = {};
   let currentWords = [];
   let usedWords = new Set();
   let timer = null;
@@ -23,49 +24,106 @@
   }
 
   function renderTopicSelector() {
-    const select = document.createElement('select');
-    select.id = 'topic-select';
-    const allOption = document.createElement('option');
-    allOption.value = 'all';
-    allOption.textContent = 'All Topics';
-    select.appendChild(allOption);
+    const wrapper = document.createElement('div');
+    wrapper.className = 'topic-checkboxes';
+
+    const allLabel = document.createElement('label');
+    allLabel.className = 'topic-chip selected';
+    const allCb = document.createElement('input');
+    allCb.type = 'checkbox';
+    allCb.value = 'all';
+    allCb.checked = true;
+    allLabel.appendChild(allCb);
+    allLabel.appendChild(document.createTextNode(' Alles'));
+    wrapper.appendChild(allLabel);
+
     topics.forEach(t => {
-      const opt = document.createElement('option');
-      opt.value = t.id;
-      opt.textContent = t.name;
-      select.appendChild(opt);
+      const label = document.createElement('label');
+      label.className = 'topic-chip selected';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = t.id;
+      cb.checked = true;
+      label.appendChild(cb);
+      label.appendChild(document.createTextNode(' ' + t.name));
+      wrapper.appendChild(label);
     });
-    els.topicSelector.appendChild(select);
+
+    wrapper.addEventListener('change', (e) => {
+      const cb = e.target;
+      if (cb.value === 'all') {
+        const checked = cb.checked;
+        wrapper.querySelectorAll('input[type="checkbox"]').forEach(c => {
+          c.checked = checked;
+          c.parentElement.classList.toggle('selected', checked);
+        });
+      } else {
+        cb.parentElement.classList.toggle('selected', cb.checked);
+        const allBox = wrapper.querySelector('input[value="all"]');
+        const allTopicBoxes = wrapper.querySelectorAll('input:not([value="all"])');
+        const allChecked = [...allTopicBoxes].every(c => c.checked);
+        allBox.checked = allChecked;
+        allBox.parentElement.classList.toggle('selected', allChecked);
+      }
+      loadSelectedWords();
+    });
+
+    els.topicSelector.appendChild(wrapper);
   }
 
   async function getWordsForTopic(topicId) {
+    if (topicWordsCache[topicId]) return topicWordsCache[topicId];
     const topic = topics.find(t => t.id === topicId);
     if (!topic) return [];
     const res = await fetch(`data/${topic.file}`);
     const data = await res.json();
-    return data.words || [];
+    topicWordsCache[topicId] = data.words || [];
+    return topicWordsCache[topicId];
   }
 
-  async function getAllWords() {
-    const allWords = [];
-    for (const topic of topics) {
-      const res = await fetch(`data/${topic.file}`);
-      const data = await res.json();
-      allWords.push(...(data.words || []));
+  function getSelectedTopicIds() {
+    const checkboxes = els.topicSelector.querySelectorAll('input[type="checkbox"]:checked:not([value="all"])');
+    return [...checkboxes].map(cb => cb.value);
+  }
+
+  async function loadSelectedWords() {
+    const selectedIds = getSelectedTopicIds();
+    const taggedWords = [];
+    for (const id of selectedIds) {
+      const words = await getWordsForTopic(id);
+      words.forEach(w => taggedWords.push({ word: w, topic: id }));
     }
-    return allWords;
+    currentWords = taggedWords;
+    usedWords.clear();
   }
 
-  function pickRandom(words, count) {
-    const available = words.filter(w => !usedWords.has(w));
+  function pickRandom(taggedWords, count) {
+    const available = taggedWords.filter(w => !usedWords.has(w.word));
     if (available.length < count) {
       usedWords.clear();
-      return pickRandom(words, count);
+      return pickRandom(taggedWords, count);
     }
     const shuffled = available.sort(() => Math.random() - 0.5);
-    const picked = shuffled.slice(0, count);
-    picked.forEach(w => usedWords.add(w));
-    return picked;
+    const picked = [];
+    const usedTopics = new Set();
+    for (const item of shuffled) {
+      if (picked.length >= count) break;
+      if (!usedTopics.has(item.topic)) {
+        picked.push(item);
+        usedTopics.add(item.topic);
+      }
+    }
+    // If not enough unique topics, fill remaining from any topic
+    if (picked.length < count) {
+      for (const item of shuffled) {
+        if (picked.length >= count) break;
+        if (!picked.includes(item)) {
+          picked.push(item);
+        }
+      }
+    }
+    picked.forEach(w => usedWords.add(w.word));
+    return picked.map(w => w.word);
   }
 
   function renderWords(words) {
@@ -96,15 +154,11 @@
   }
 
   async function startRound() {
-    const select = document.getElementById('topic-select');
-    const topicId = select.value;
-    let words;
-    if (topicId === 'all') {
-      words = await getAllWords();
-    } else {
-      words = await getWordsForTopic(topicId);
+    await loadSelectedWords();
+    if (currentWords.length < 6) {
+      alert('Selecteer minstens één topic met genoeg woorden!');
+      return;
     }
-    currentWords = words;
     const picked = pickRandom(currentWords, 6);
     renderWords(picked);
     startTimer();

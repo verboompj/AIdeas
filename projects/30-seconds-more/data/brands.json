@@ -6,6 +6,20 @@
     "Netflix", "Google", "Amazon", "Tesla", "Philips",
     "Heineken", "Shell", "KLM", "Albert Heijn", "Jumbo",
     "HEMA", "Coolblue", "Bol.com", "Thuisbezorgd", "Rituals",
-    "Red Bull", "Spotify", "Nutella", "Nivea", "BMW"
+    "Red Bull", "Spotify", "Nutella", "Nivea", "BMW",
+    "Mercedes", "Volkswagen", "Audi", "Porsche", "Ferrari",
+    "Toyota", "MINI", "Volvo", "Fiat", "Peugeot",
+    "Lidl", "Aldi", "Action", "Primark", "Blokker",
+    "Kruidvat", "Etos", "Mediamarkt", "Decathlon", "Intratuin",
+    "Unilever", "ASML", "ING", "Rabobank", "ABN AMRO",
+    "PostNL", "NS", "Transavia", "TUI", "Booking.com",
+    "Pepsi", "Starbucks", "Burger King", "KFC", "Domino's",
+    "Subway", "Pizza Hut", "Ben & Jerry's", "Magnum", "Hertog",
+    "Puma", "New Balance", "Converse", "Vans", "Ray-Ban",
+    "Gucci", "Louis Vuitton", "Chanel", "Rolex", "Swatch",
+    "Levi's", "Tommy Hilfiger", "Calvin Klein", "Scotch & Soda", "G-Star",
+    "Microsoft", "Sony", "Nintendo", "Xbox", "PlayStation",
+    "Disney", "Pixar", "Marvel", "Warner Bros", "Universal",
+    "WhatsApp", "Instagram", "TikTok", "YouTube", "Snapchat"
   ]
 }

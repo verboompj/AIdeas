@@ -30,13 +30,34 @@ h1 {
   margin-bottom: 1.5rem;
 }
 
-#topic-selector select {
-  padding: 0.5rem 1rem;
-  font-size: 1rem;
-  border-radius: 8px;
-  border: none;
+.topic-checkboxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  justify-content: center;
+}
+
+.topic-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  cursor: pointer;
   background: #16213e;
-  color: #eee;
+  border: 2px solid #333;
+  transition: all 0.2s;
+  user-select: none;
+}
+
+.topic-chip.selected {
+  background: #e94560;
+  border-color: #e94560;
+}
+
+.topic-chip input[type="checkbox"] {
+  display: none;
 }
 
 #words {

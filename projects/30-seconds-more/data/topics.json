@@ -14,5 +14,7 @@
   { "id": "popular-science", "name": "Popular Science", "file": "popular-science.json" },
   { "id": "brands", "name": "Merken", "file": "brands.json" },
   { "id": "internet", "name": "Internet", "file": "internet.json" },
-  { "id": "pop-culture", "name": "Popcultuur", "file": "pop-culture.json" }
+  { "id": "pop-culture", "name": "Popcultuur", "file": "pop-culture.json" },
+  { "id": "basisschool", "name": "Basisschool", "file": "basisschool.json" },
+  { "id": "huishouden", "name": "Huishouden", "file": "huishouden.json" }
 ]
