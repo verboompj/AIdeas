@@ -34,12 +34,25 @@ and a next turn button that effectively runs over in new words for a new player
 
 
 
-Words stored in an Azure Table or Blob in JSON ?
+Words stored as static JSON files per topic (see `idea1-data/`):
+```
+idea1-data/
+├── topics.json            # Master index
+├── disney.json
+├── movies.json
+├── top-2000.json
+├── games.json
+├── kpop.json
+├── netflix.json
+├── youtube-nl.json
+├── dutch-celebrities.json
+└── years-2000-now.json
+```
+
+Each file has 30 starter words. Can always migrate to Azure Table/Blob later if needed.
 
 dns name registered: 
 30secondsmore.com 
-
-
 
 
 ## Notes
