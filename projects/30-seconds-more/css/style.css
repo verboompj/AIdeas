@@ -37,6 +37,11 @@ h1 {
   justify-content: center;
 }
 
+.topic-spacer {
+  width: 100%;
+  height: 0.5rem;
+}
+
 .topic-chip {
   display: inline-flex;
   align-items: center;

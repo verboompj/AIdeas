@@ -28,32 +28,51 @@
     wrapper.className = 'topic-checkboxes';
 
     const allLabel = document.createElement('label');
-    allLabel.className = 'topic-chip selected';
+    allLabel.className = 'topic-chip';
     const allCb = document.createElement('input');
     allCb.type = 'checkbox';
     allCb.value = 'all';
-    allCb.checked = true;
+    allCb.checked = false;
     allLabel.appendChild(allCb);
-    allLabel.appendChild(document.createTextNode(' Alles'));
+    allLabel.appendChild(document.createTextNode(' Alle Topics'));
     wrapper.appendChild(allLabel);
 
     const kidsLabel = document.createElement('label');
-    kidsLabel.className = 'topic-chip kids';
+    kidsLabel.className = 'topic-chip kids selected';
     const kidsCb = document.createElement('input');
     kidsCb.type = 'checkbox';
     kidsCb.value = 'kids';
-    kidsCb.checked = false;
+    kidsCb.checked = true;
     kidsLabel.appendChild(kidsCb);
     kidsLabel.appendChild(document.createTextNode(' Kids'));
     wrapper.appendChild(kidsLabel);
 
-    topics.forEach(t => {
+    const kidsTopics = topics.filter(t => t.kids);
+    const otherTopics = topics.filter(t => !t.kids);
+
+    kidsTopics.forEach(t => {
       const label = document.createElement('label');
-      label.className = 'topic-chip selected' + (t.kids ? ' kids' : '');
+      label.className = 'topic-chip kids selected';
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.value = t.id;
       cb.checked = true;
+      label.appendChild(cb);
+      label.appendChild(document.createTextNode(' ' + t.name));
+      wrapper.appendChild(label);
+    });
+
+    const spacer = document.createElement('div');
+    spacer.className = 'topic-spacer';
+    wrapper.appendChild(spacer);
+
+    otherTopics.forEach(t => {
+      const label = document.createElement('label');
+      label.className = 'topic-chip';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = t.id;
+      cb.checked = false;
       label.appendChild(cb);
       label.appendChild(document.createTextNode(' ' + t.name));
       wrapper.appendChild(label);
