@@ -34,19 +34,25 @@ and a next turn button that effectively runs over in new words for a new player
 
 
 
-Words stored as static JSON files per topic (see `idea1-data/`):
+Words stored as static JSON files per topic in the project:
+`projects/30-seconds-more/data/` — see [project folder](../projects/30-seconds-more/)
+
 ```
-idea1-data/
-├── topics.json            # Master index
-├── disney.json
-├── movies.json
-├── top-2000.json
-├── games.json
-├── kpop.json
-├── netflix.json
-├── youtube-nl.json
-├── dutch-celebrities.json
-└── years-2000-now.json
+projects/30-seconds-more/
+├── index.html
+├── css/style.css
+├── js/app.js
+└── data/
+    ├── topics.json
+    ├── disney.json
+    ├── movies.json
+    ├── top-2000.json
+    ├── games.json
+    ├── kpop.json
+    ├── netflix.json
+    ├── youtube-nl.json
+    ├── dutch-celebrities.json
+    └── years-2000-now.json
 ```
 
 Each file has 30 starter words. Can always migrate to Azure Table/Blob later if needed.

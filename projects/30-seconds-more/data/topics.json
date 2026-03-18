@@ -1,0 +1,18 @@
+[
+  { "id": "disney", "name": "Disney", "file": "disney.json" },
+  { "id": "movies", "name": "Movies", "file": "movies.json" },
+  { "id": "top-2000", "name": "Top 2000", "file": "top-2000.json" },
+  { "id": "games", "name": "Games", "file": "games.json" },
+  { "id": "kpop", "name": "K-pop", "file": "kpop.json" },
+  { "id": "netflix", "name": "Netflix", "file": "netflix.json" },
+  { "id": "youtube-nl", "name": "YouTube (NL)", "file": "youtube-nl.json" },
+  { "id": "dutch-celebrities", "name": "Dutch Celebrities", "file": "dutch-celebrities.json" },
+  { "id": "years-2000-now", "name": "Years 2000 - Now", "file": "years-2000-now.json" },
+  { "id": "geography", "name": "Geography", "file": "geography.json" },
+  { "id": "sports", "name": "Sports", "file": "sports.json" },
+  { "id": "food-and-drinks", "name": "Food & Drinks", "file": "food-and-drinks.json" },
+  { "id": "popular-science", "name": "Popular Science", "file": "popular-science.json" },
+  { "id": "brands", "name": "Merken", "file": "brands.json" },
+  { "id": "internet", "name": "Internet", "file": "internet.json" },
+  { "id": "pop-culture", "name": "Popcultuur", "file": "pop-culture.json" }
+]
