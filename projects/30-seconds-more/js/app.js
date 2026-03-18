@@ -155,11 +155,11 @@
 
   async function startRound() {
     await loadSelectedWords();
-    if (currentWords.length < 6) {
+    if (currentWords.length < 5) {
       alert('Selecteer minstens één topic met genoeg woorden!');
       return;
     }
-    const picked = pickRandom(currentWords, 6);
+    const picked = pickRandom(currentWords, 5);
     renderWords(picked);
     startTimer();
     els.btnStart.disabled = true;
@@ -176,13 +176,13 @@
   });
 
   els.btnNewWords.addEventListener('click', () => {
-    const picked = pickRandom(currentWords, 6);
+    const picked = pickRandom(currentWords, 5);
     renderWords(picked);
   });
 
   els.btnNextTurn.addEventListener('click', () => {
     usedWords.clear();
-    const picked = pickRandom(currentWords, 6);
+    const picked = pickRandom(currentWords, 5);
     renderWords(picked);
     startTimer();
     els.btnPause.textContent = 'Pause';

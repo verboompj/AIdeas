@@ -107,3 +107,15 @@ button:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+.controls-next {
+  margin-top: 2rem;
+  text-align: center;
+}
+
+.btn-next {
+  padding: 1.1rem 3rem;
+  font-size: 1.35rem;
+  font-weight: bold;
+  border-radius: 12px;
+}
