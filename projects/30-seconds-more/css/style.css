@@ -40,15 +40,20 @@ h1 {
 }
 
 .hints-btn {
-  padding: 0.4rem 1rem;
-  font-size: 0.9rem;
-  font-weight: 600;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  border-radius: 50%;
   border: 2px solid #5eead4;
-  border-radius: 20px;
   background: #16213e;
-  color: #eee;
+  color: #5eead4;
   cursor: pointer;
   transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .hints-btn.active {
