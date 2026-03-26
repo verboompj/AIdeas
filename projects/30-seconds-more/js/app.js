@@ -213,9 +213,8 @@
       allBox.parentElement.classList.toggle('selected', allChecked);
       const kidsIds = visible.filter(t => t.kids).map(t => t.id);
       const kidsAllChecked = [...topicBoxes].filter(c => kidsIds.includes(c.value)).every(c => c.checked);
-      const nonKidsAllUnchecked = [...topicBoxes].filter(c => !kidsIds.includes(c.value)).every(c => !c.checked);
-      kidsBox.checked = kidsAllChecked && nonKidsAllUnchecked;
-      kidsBox.parentElement.classList.toggle('selected', kidsBox.checked);
+      kidsBox.checked = kidsAllChecked;
+      kidsBox.parentElement.classList.toggle('selected', kidsAllChecked);
     }
 
     wrapper.addEventListener('change', (e) => {
