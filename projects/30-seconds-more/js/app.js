@@ -25,7 +25,7 @@
       allTitle: 'Alle Topics',
       allText: 'De <span class="help-chip regular">Alle Topics</span> knop zet alle beschikbare categorieën in één keer aan.',
       hintsTitle: 'Hints',
-      hintsText: 'De <strong>Hints</strong> knop toont bij elk woord de categorie waar het bij hoort. Handig als je een zetje nodig hebt!',
+      hintsText: 'De <span class="help-icon hints">💡</span> knop toont bij elk woord de categorie waar het bij hoort. Handig als je een zetje nodig hebt!',
       categoriesTitle: 'Categorieën',
     },
     en: {
@@ -38,7 +38,7 @@
       allTitle: 'All Topics',
       allText: 'The <span class="help-chip regular">All Topics</span> button turns on every available category at once.',
       hintsTitle: 'Hints',
-      hintsText: 'The <strong>Hints</strong> button shows the category label next to each word. Useful when you need a little help!',
+      hintsText: 'The <span class="help-icon hints">💡</span> button shows the category label next to each word. Useful when you need a little help!',
       categoriesTitle: 'Categories',
     },
   };

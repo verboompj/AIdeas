@@ -152,6 +152,19 @@ h1 {
 .help-chip.regular { background: #e94560; color: #fff; }
 .help-chip.off { background: #16213e; border: 1px solid #333; color: #999; }
 
+.help-icon.hints {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  border: 2px solid #5eead4;
+  background: #16213e;
+  font-size: 0.9rem;
+  vertical-align: middle;
+}
+
 .help-close {
   position: absolute;
   top: 0.5rem;
