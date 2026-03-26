@@ -7,6 +7,7 @@
   let timeLeft = 30;
   let paused = false;
   let currentLang = 'nl';
+  let showHints = false;
 
   const ui = {
     nl: { kids: 'Kids', allTopics: 'Alle Topics', start: 'Start', pause: 'Pause', resume: 'Hervatten', newWords: 'Nieuwe Woorden', nextTurn: 'Volgende Beurt', noTopics: 'Selecteer minstens één topic met genoeg woorden!', timesUp: 'Tijd is om!' },
@@ -23,6 +24,8 @@
       kidsText: 'De <span class="help-chip kids">Kids</span> knop selecteert alleen de kindvriendelijke categorieën (gemarkeerd met een oranje rand). Ideaal voor de jongere spelers!',
       allTitle: 'Alle Topics',
       allText: 'De <span class="help-chip regular">Alle Topics</span> knop zet alle beschikbare categorieën in één keer aan.',
+      hintsTitle: 'Hints',
+      hintsText: 'De <strong>Hints</strong> knop toont bij elk woord de categorie waar het bij hoort. Handig als je een zetje nodig hebt!',
       categoriesTitle: 'Categorieën',
     },
     en: {
@@ -34,6 +37,8 @@
       kidsText: 'The <span class="help-chip kids">Kids</span> button selects only kid-friendly categories (marked with an orange border). Perfect for younger players!',
       allTitle: 'All Topics',
       allText: 'The <span class="help-chip regular">All Topics</span> button turns on every available category at once.',
+      hintsTitle: 'Hints',
+      hintsText: 'The <strong>Hints</strong> button shows the category label next to each word. Useful when you need a little help!',
       categoriesTitle: 'Categories',
     },
   };
@@ -47,6 +52,7 @@
     btnNewWords: document.getElementById('btn-new-words'),
     btnNextTurn: document.getElementById('btn-next-turn'),
     langToggle: document.getElementById('lang-toggle'),
+    btnHints: document.getElementById('btn-hints'),
     btnHelp: document.getElementById('btn-help'),
     helpOverlay: document.getElementById('help-overlay'),
     helpClose: document.getElementById('help-close'),
@@ -68,6 +74,8 @@
       <p>${h.kidsText}</p>
       <h3>${h.allTitle}</h3>
       <p>${h.allText}</p>
+      <h3>${h.hintsTitle}</h3>
+      <p>${h.hintsText}</p>
       <h3>${h.categoriesTitle}</h3>
       <p>${kidsList}</p>
       <p>${otherList}</p>
@@ -88,6 +96,15 @@
   });
 
   function t(key) { return ui[currentLang][key]; }
+
+  // ── Hints toggle ──
+  els.btnHints.addEventListener('click', () => {
+    showHints = !showHints;
+    els.btnHints.classList.toggle('active', showHints);
+    document.querySelectorAll('.word-category').forEach(el => {
+      el.classList.toggle('hidden', !showHints);
+    });
+  });
 
   // ── Language toggle ──
   els.langToggle.addEventListener('click', (e) => {
@@ -305,7 +322,7 @@
       wordSpan.textContent = item.word;
       const catSpan = document.createElement('span');
       const isKids = topics.find(t => t.id === item.topic)?.kids;
-      catSpan.className = 'word-category' + (isKids ? ' kids' : '');
+      catSpan.className = 'word-category' + (isKids ? ' kids' : '') + (showHints ? '' : ' hidden');
       catSpan.textContent = getTopicName(item.topic);
       div.appendChild(wordSpan);
       div.appendChild(catSpan);

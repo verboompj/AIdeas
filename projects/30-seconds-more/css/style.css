@@ -39,6 +39,32 @@ h1 {
   gap: 0.25rem;
 }
 
+.hints-btn {
+  padding: 0.4rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  border: 2px solid #5eead4;
+  border-radius: 20px;
+  background: #16213e;
+  color: #eee;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.hints-btn.active {
+  background: #5eead4;
+  border-color: #5eead4;
+  color: #0a0f1a;
+}
+
+.hints-btn:hover:not(.active) {
+  background: rgba(94, 234, 212, 0.15);
+}
+
+.word-category.hidden {
+  display: none;
+}
+
 .btn-help {
   width: 2rem;
   height: 2rem;
