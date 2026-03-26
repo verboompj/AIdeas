@@ -286,15 +286,29 @@
       }
     }
     picked.forEach(w => usedWords.add(w.word));
-    return picked.map(w => w.word);
+    return picked;
   }
 
-  function renderWords(words) {
+  function getTopicName(topicId) {
+    const topic = topics.find(t => t.id === topicId);
+    if (!topic) return topicId;
+    return topic.name[currentLang] || topic.name['nl'] || topicId;
+  }
+
+  function renderWords(items) {
     els.words.innerHTML = '';
-    words.forEach(w => {
+    items.forEach(item => {
       const div = document.createElement('div');
       div.className = 'word-card';
-      div.textContent = w;
+      const wordSpan = document.createElement('span');
+      wordSpan.className = 'word-text';
+      wordSpan.textContent = item.word;
+      const catSpan = document.createElement('span');
+      const isKids = topics.find(t => t.id === item.topic)?.kids;
+      catSpan.className = 'word-category' + (isKids ? ' kids' : '');
+      catSpan.textContent = getTopicName(item.topic);
+      div.appendChild(wordSpan);
+      div.appendChild(catSpan);
       els.words.appendChild(div);
     });
   }

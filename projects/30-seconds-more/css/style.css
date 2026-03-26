@@ -249,6 +249,28 @@ h1 {
   padding: 0.75rem;
   border-radius: 8px;
   font-size: 1.25rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.word-text {
+  flex: 1;
+}
+
+.word-category {
+  font-size: 0.65rem;
+  color: #fff;
+  background: #e94560;
+  padding: 0.15rem 0.5rem;
+  border-radius: 10px;
+  margin-left: 0.5rem;
+  white-space: nowrap;
+}
+
+.word-category.kids {
+  background: #f5a623;
+  color: #1a1a2e;
 }
 
 #timer {

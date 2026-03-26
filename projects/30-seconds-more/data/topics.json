@@ -29,7 +29,7 @@
   {
     "id": "games",
     "name": {
-      "nl": "Spelletjes",
+      "nl": "Games",
       "en": "Games"
     },
     "file": "games.json",
@@ -107,11 +107,20 @@
   {
     "id": "food-and-drinks",
     "name": {
-      "nl": "Eten & Drinken",
-      "en": "Food & Drinks"
+      "nl": "Eten",
+      "en": "Food"
     },
     "file": "food-and-drinks.json",
     "kids": true
+  },
+  {
+    "id": "drinks",
+    "name": {
+      "nl": "Dranken",
+      "en": "Drinks"
+    },
+    "file": "drinks.json",
+    "kids": false
   },
   {
     "id": "popular-science",

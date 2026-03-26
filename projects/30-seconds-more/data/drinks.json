@@ -1,0 +1,30 @@
+{
+  "topic": {
+    "nl": "Dranken",
+    "en": "Drinks"
+  },
+  "words": {
+    "default": [
+      "Champagne", "Mojito", "Sake", "Guinness", "Whisky",
+      "Prosecco", "Aperol Spritz", "Negroni", "Margarita", "Piña Colada",
+      "Cosmopolitan", "Caipirinha", "Manhattan", "Gin Tonic",
+      "Hugo", "Bordeaux", "Rioja", "Chianti", "Malbec",
+      "Pinot Noir", "Sauvignon Blanc", "Chardonnay", "Riesling", "Rosé",
+      "Cava", "Heineken", "Hertog Jan", "La Trappe", "Brand",
+      "Grolsch", "Westvleteren", "Duvel", "Leffe", "Hoegaarden",
+      "Jupiler", "Daiquiri", "Mai Tai", "Tequila Sunrise", "Bloody Mary",
+      "Moscow Mule", "Dark and Stormy", "Whisky Sour", "Tom Collins", "Singapore Sling",
+      "Espresso Martini", "Long Island Iced Tea", "Midori Sour", "Amaretto Sour", "Paloma",
+      "Bellini", "Mimosa", "Kir Royale", "French 75", "Sidecar",
+      "Aviation", "Last Word", "Penicillin", "Paper Plane", "Boulevardier",
+      "Sazerac", "Mint Julep", "Rum Punch", "Sex on the Beach", "Blue Lagoon",
+      "Screwdriver", "Harvey Wallbanger", "Corpse Reviver", "Irish Coffee", "Hot Toddy",
+      "Glühwein", "Limoncello", "Sambuca", "Baileys", "Jägermeister",
+      "Tequila", "Rum", "Vodka", "Gin", "Cognac",
+      "Bourbon", "Scotch", "Mezcal", "Absint", "Grappa",
+      "Port", "Sherry", "Vermouth", "Campari", "Chartreuse",
+      "Pils", "IPA", "Stout", "Porter", "Witbier",
+      "Tripel", "Dubbel", "Quadrupel", "Lambiek", "Geuze"
+    ]
+  }
+}
