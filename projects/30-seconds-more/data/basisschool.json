@@ -1,11 +1,39 @@
 {
-  "topic": "Basisschool",
-  "words": [
-    "Juf", "Meester", "Schoolbord", "Krijtje", "Rugzak",
-    "Rekenen", "Taal", "Gym", "Pauze", "Schoolplein",
-    "Huiswerk", "Toets", "Rapport", "Dictee", "Spreekbeurt",
-    "Potlood", "Gum", "Schaar", "Lijm", "Kleurpotlood",
-    "Schoolreisje", "Sinterklaas op School", "Koningsspelen", "Voorlezen", "Knutselen",
-    "Overblijven", "Buitenspelen", "Tikkertje", "Verstoppertje", "Touwtjespringen"
-  ]
+  "topic": {
+    "nl": "Basisschool"
+  },
+  "words": {
+    "nl": [
+      "Juf",
+      "Meester",
+      "Schoolbord",
+      "Krijtje",
+      "Rugzak",
+      "Rekenen",
+      "Taal",
+      "Gym",
+      "Pauze",
+      "Schoolplein",
+      "Huiswerk",
+      "Toets",
+      "Rapport",
+      "Dictee",
+      "Spreekbeurt",
+      "Potlood",
+      "Gum",
+      "Schaar",
+      "Lijm",
+      "Kleurpotlood",
+      "Schoolreisje",
+      "Sinterklaas op School",
+      "Koningsspelen",
+      "Voorlezen",
+      "Knutselen",
+      "Overblijven",
+      "Buitenspelen",
+      "Tikkertje",
+      "Verstoppertje",
+      "Touwtjespringen"
+    ]
+  }
 }

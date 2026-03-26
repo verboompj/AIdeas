@@ -1,9 +1,30 @@
 {
-  "topic": "K-pop",
-  "words": [
-    "BTS", "BLACKPINK", "TWICE", "EXO", "Stray Kids",
-    "Red Velvet", "NCT", "SEVENTEEN", "aespa", "ITZY",
-    "NewJeans", "LE SSERAFIM", "IVE", "(G)I-DLE", "TXT",
-    "PSY", "Gangnam Style", "Butter", "Dynamite", "Squid Game"
-  ]
+  "topic": {
+    "nl": "K-pop",
+    "en": "K-pop"
+  },
+  "words": {
+    "default": [
+      "BTS",
+      "BLACKPINK",
+      "TWICE",
+      "EXO",
+      "Stray Kids",
+      "Red Velvet",
+      "NCT",
+      "SEVENTEEN",
+      "aespa",
+      "ITZY",
+      "NewJeans",
+      "LE SSERAFIM",
+      "IVE",
+      "(G)I-DLE",
+      "TXT",
+      "PSY",
+      "Gangnam Style",
+      "Butter",
+      "Dynamite",
+      "Squid Game"
+    ]
+  }
 }

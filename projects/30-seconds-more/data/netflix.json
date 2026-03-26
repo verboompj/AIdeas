@@ -1,13 +1,50 @@
 {
-  "topic": "Netflix",
-  "words": [
-    "Stranger Things", "Squid Game", "The Crown", "Narcos", "Money Heist",
-    "The Witcher", "You", "Ozark", "Black Mirror", "Lupin",
-    "Queen's Gambit", "Dark", "Peaky Blinders", "Dahmer", "The Night Agent",
-    "Beef", "Glass Onion", "Don't Look Up", "Baby Reindeer", "Ripley",
-    "Shōgun", "Griselda", "Mindhunter", "When They See Us", "Making a Murderer",
-    "Tiger King", "The Tinder Swindler", "Seaspiracy", "The Social Dilemma", "Bridgerton",
-    "Berlin", "Drive to Survive", "Marriage Story", "Roma", "Undercover",
-    "Ferry", "Dirty Lines", "Ares", "Kleo", "Barbaren"
-  ]
+  "topic": {
+    "nl": "Netflix",
+    "en": "Netflix"
+  },
+  "words": {
+    "default": [
+      "Stranger Things",
+      "Squid Game",
+      "The Crown",
+      "Narcos",
+      "Money Heist",
+      "The Witcher",
+      "You",
+      "Ozark",
+      "Black Mirror",
+      "Lupin",
+      "Queen's Gambit",
+      "Dark",
+      "Peaky Blinders",
+      "Dahmer",
+      "The Night Agent",
+      "Beef",
+      "Glass Onion",
+      "Don't Look Up",
+      "Baby Reindeer",
+      "Ripley",
+      "Shōgun",
+      "Griselda",
+      "Mindhunter",
+      "When They See Us",
+      "Making a Murderer",
+      "Tiger King",
+      "The Tinder Swindler",
+      "Seaspiracy",
+      "The Social Dilemma",
+      "Bridgerton",
+      "Berlin",
+      "Drive to Survive",
+      "Marriage Story",
+      "Roma",
+      "Undercover",
+      "Ferry",
+      "Dirty Lines",
+      "Ares",
+      "Kleo",
+      "Barbaren"
+    ]
+  }
 }

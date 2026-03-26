@@ -1,11 +1,39 @@
 {
-  "topic": "YouTube (NL)",
-  "words": [
-    "Enzo Knol", "StukTV", "Kalvijn", "Dylan Haegens", "Nikkie de Jager",
-    "Bas Kleinjan", "Royalistiq", "Kwebbelkop", "Jelly", "Famke Louise",
-    "Bram Krikke", "Bankzitters", "MeisjeDjamila", "Rutger Vink", "Dumpert",
-    "Zondag met Lubach", "NikkieTutorials", "Streetlab", "Qucee", "Concentrate",
-    "Gierige Gasten", "PaardenpraatTV", "StukTV Challenge", "React Video", "Prank",
-    "100 Lagen", "Mystery Box", "Lize Korpershoek", "De Speld", "First Kill"
-  ]
+  "topic": {
+    "nl": "YouTube (NL)"
+  },
+  "words": {
+    "nl": [
+      "Enzo Knol",
+      "StukTV",
+      "Kalvijn",
+      "Dylan Haegens",
+      "Nikkie de Jager",
+      "Bas Kleinjan",
+      "Royalistiq",
+      "Kwebbelkop",
+      "Jelly",
+      "Famke Louise",
+      "Bram Krikke",
+      "Bankzitters",
+      "MeisjeDjamila",
+      "Rutger Vink",
+      "Dumpert",
+      "Zondag met Lubach",
+      "NikkieTutorials",
+      "Streetlab",
+      "Qucee",
+      "Concentrate",
+      "Gierige Gasten",
+      "PaardenpraatTV",
+      "StukTV Challenge",
+      "React Video",
+      "Prank",
+      "100 Lagen",
+      "Mystery Box",
+      "Lize Korpershoek",
+      "De Speld",
+      "First Kill"
+    ]
+  }
 }

@@ -9,6 +9,19 @@
 <body>
   <div class="container">
     <h1>30 Seconds More</h1>
+    <div class="top-bar">
+      <div class="lang-toggle" id="lang-toggle">
+        <button class="lang-btn selected" data-lang="nl">NL</button>
+        <button class="lang-btn" data-lang="en">EN</button>
+      </div>
+      <button class="btn-help" id="btn-help">?</button>
+    </div>
+    <div class="help-overlay hidden" id="help-overlay">
+      <div class="help-modal">
+        <button class="help-close" id="help-close">&times;</button>
+        <div id="help-content"></div>
+      </div>
+    </div>
     <div id="topic-selector"></div>
     <div id="words"></div>
     <div id="timer">30</div>

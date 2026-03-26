@@ -1,13 +1,50 @@
 {
-  "topic": "Netflix Kids",
-  "words": [
-    "Wednesday", "Cobra Kai", "One Piece", "Heartstopper", "Outer Banks",
-    "Never Have I Ever", "Arcane", "The Umbrella Academy", "Enola Holmes", "Bird Box",
-    "Emily in Paris", "Ginny and Georgia", "Manifest", "Shadow and Bone", "Locke and Key",
-    "Stranger Things Eleven", "Demogorgon", "Upside Down", "Hawkins", "Vecna",
-    "Cobra Kai Karate", "Nailed It", "Is It Cake", "Floor Is Lava", "The Kissing Booth",
-    "To All the Boys", "Purple Hearts", "The Adam Project", "Red Notice", "Extraction",
-    "Alice in Borderland", "All of Us Are Dead", "Sweet Home", "Doona", "Physical 100",
-    "Our Planet", "Abstract", "Chef's Table", "Fool Me Once", "Beckham"
-  ]
+  "topic": {
+    "nl": "Netflix Kids",
+    "en": "Netflix Kids"
+  },
+  "words": {
+    "default": [
+      "Wednesday",
+      "Cobra Kai",
+      "One Piece",
+      "Heartstopper",
+      "Outer Banks",
+      "Never Have I Ever",
+      "Arcane",
+      "The Umbrella Academy",
+      "Enola Holmes",
+      "Bird Box",
+      "Emily in Paris",
+      "Ginny and Georgia",
+      "Manifest",
+      "Shadow and Bone",
+      "Locke and Key",
+      "Stranger Things Eleven",
+      "Demogorgon",
+      "Upside Down",
+      "Hawkins",
+      "Vecna",
+      "Cobra Kai Karate",
+      "Nailed It",
+      "Is It Cake",
+      "Floor Is Lava",
+      "The Kissing Booth",
+      "To All the Boys",
+      "Purple Hearts",
+      "The Adam Project",
+      "Red Notice",
+      "Extraction",
+      "Alice in Borderland",
+      "All of Us Are Dead",
+      "Sweet Home",
+      "Doona",
+      "Physical 100",
+      "Our Planet",
+      "Abstract",
+      "Chef's Table",
+      "Fool Me Once",
+      "Beckham"
+    ]
+  }
 }

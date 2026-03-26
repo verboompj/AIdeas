@@ -1,21 +1,169 @@
 [
-  { "id": "disney", "name": "Disney", "file": "disney.json", "kids": true },
-  { "id": "movies", "name": "Films", "file": "movies.json", "kids": false },
-  { "id": "top-2000", "name": "Top 2000", "file": "top-2000.json", "kids": false },
-  { "id": "games", "name": "Spelletjes", "file": "games.json", "kids": false },
-  { "id": "kpop", "name": "K-pop", "file": "kpop.json", "kids": true },
-  { "id": "netflix", "name": "Netflix", "file": "netflix.json", "kids": false },
-  { "id": "netflix-kids", "name": "Netflix Kids", "file": "netflix-kids.json", "kids": true },
-  { "id": "youtube-nl", "name": "YouTube (NL)", "file": "youtube-nl.json", "kids": true },
-  { "id": "dutch-celebrities", "name": "Nederlandse BN'ers", "file": "dutch-celebrities.json", "kids": false },
-  { "id": "years-2000-now", "name": "Jaren 2000 - Nu", "file": "years-2000-now.json", "kids": false },
-  { "id": "geography", "name": "Aardrijkskunde", "file": "geography.json", "kids": false },
-  { "id": "sports", "name": "Sport", "file": "sports.json", "kids": true },
-  { "id": "food-and-drinks", "name": "Eten & Drinken", "file": "food-and-drinks.json", "kids": true },
-  { "id": "popular-science", "name": "Wetenschap", "file": "popular-science.json", "kids": false },
-  { "id": "brands", "name": "Merken", "file": "brands.json", "kids": false },
-  { "id": "internet", "name": "Internet", "file": "internet.json", "kids": false },
-  { "id": "pop-culture", "name": "Popcultuur", "file": "pop-culture.json", "kids": false },
-  { "id": "basisschool", "name": "Basisschool", "file": "basisschool.json", "kids": true },
-  { "id": "huishouden", "name": "Huishouden", "file": "huishouden.json", "kids": true }
+  {
+    "id": "disney",
+    "name": {
+      "nl": "Disney",
+      "en": "Disney"
+    },
+    "file": "disney.json",
+    "kids": true
+  },
+  {
+    "id": "movies",
+    "name": {
+      "nl": "Films",
+      "en": "Movies"
+    },
+    "file": "movies.json",
+    "kids": false
+  },
+  {
+    "id": "top-2000",
+    "name": {
+      "nl": "Top 2000",
+      "en": "Top 2000"
+    },
+    "file": "top-2000.json",
+    "kids": false
+  },
+  {
+    "id": "games",
+    "name": {
+      "nl": "Spelletjes",
+      "en": "Games"
+    },
+    "file": "games.json",
+    "kids": false
+  },
+  {
+    "id": "kpop",
+    "name": {
+      "nl": "K-pop",
+      "en": "K-pop"
+    },
+    "file": "kpop.json",
+    "kids": true
+  },
+  {
+    "id": "netflix",
+    "name": {
+      "nl": "Netflix",
+      "en": "Netflix"
+    },
+    "file": "netflix.json",
+    "kids": false
+  },
+  {
+    "id": "netflix-kids",
+    "name": {
+      "nl": "Netflix Kids",
+      "en": "Netflix Kids"
+    },
+    "file": "netflix-kids.json",
+    "kids": true
+  },
+  {
+    "id": "youtube-nl",
+    "name": {
+      "nl": "YouTube (NL)"
+    },
+    "file": "youtube-nl.json",
+    "kids": true
+  },
+  {
+    "id": "dutch-celebrities",
+    "name": {
+      "nl": "Nederlandse BN'ers"
+    },
+    "file": "dutch-celebrities.json",
+    "kids": false
+  },
+  {
+    "id": "years-2000-now",
+    "name": {
+      "nl": "Jaren 2000 - Nu"
+    },
+    "file": "years-2000-now.json",
+    "kids": false
+  },
+  {
+    "id": "geography",
+    "name": {
+      "nl": "Aardrijkskunde",
+      "en": "Geography"
+    },
+    "file": "geography.json",
+    "kids": false
+  },
+  {
+    "id": "sports",
+    "name": {
+      "nl": "Sport",
+      "en": "Sports"
+    },
+    "file": "sports.json",
+    "kids": true
+  },
+  {
+    "id": "food-and-drinks",
+    "name": {
+      "nl": "Eten & Drinken",
+      "en": "Food & Drinks"
+    },
+    "file": "food-and-drinks.json",
+    "kids": true
+  },
+  {
+    "id": "popular-science",
+    "name": {
+      "nl": "Wetenschap",
+      "en": "Science"
+    },
+    "file": "popular-science.json",
+    "kids": false
+  },
+  {
+    "id": "brands",
+    "name": {
+      "nl": "Merken",
+      "en": "Brands"
+    },
+    "file": "brands.json",
+    "kids": false
+  },
+  {
+    "id": "internet",
+    "name": {
+      "nl": "Internet",
+      "en": "Internet"
+    },
+    "file": "internet.json",
+    "kids": false
+  },
+  {
+    "id": "pop-culture",
+    "name": {
+      "nl": "Popcultuur",
+      "en": "Pop Culture"
+    },
+    "file": "pop-culture.json",
+    "kids": false
+  },
+  {
+    "id": "basisschool",
+    "name": {
+      "nl": "Basisschool"
+    },
+    "file": "basisschool.json",
+    "kids": true
+  },
+  {
+    "id": "huishouden",
+    "name": {
+      "nl": "Huishouden",
+      "en": "Household"
+    },
+    "file": "huishouden.json",
+    "kids": true
+  }
 ]
