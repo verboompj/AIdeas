@@ -88,8 +88,8 @@ h1 {
 }
 
 .btn-help:hover {
-  border-color: #e94560;
-  background: #e94560;
+  border-color: #555;
+  background: #555;
 }
 
 .help-overlay {
