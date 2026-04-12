@@ -232,7 +232,7 @@
           if (checked) {
             c.checked = kidsIds.includes(c.value);
           } else {
-            if (kidsIds.includes(c.value)) c.checked = false;
+            c.checked = !kidsIds.includes(c.value);
           }
           c.parentElement.classList.toggle('selected', c.checked);
         });
@@ -277,6 +277,7 @@
   }
 
   function pickRandom(taggedWords, count) {
+    if (taggedWords.length < count) return taggedWords.slice();
     const available = taggedWords.filter(w => !usedWords.has(w.word));
     if (available.length < count) {
       usedWords.clear();
@@ -369,11 +370,13 @@
   });
 
   els.btnNewWords.addEventListener('click', () => {
+    if (currentWords.length < 5) { alert(t('noTopics')); return; }
     const picked = pickRandom(currentWords, 5);
     renderWords(picked);
   });
 
   els.btnNextTurn.addEventListener('click', () => {
+    if (currentWords.length < 5) { alert(t('noTopics')); return; }
     usedWords.clear();
     const picked = pickRandom(currentWords, 5);
     renderWords(picked);
