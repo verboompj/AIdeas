@@ -9,6 +9,24 @@
     "kids": true
   },
   {
+    "id": "game-figuren",
+    "name": {
+      "nl": "Game Figuren",
+      "en": "Game Characters"
+    },
+    "file": "game-figuren.json",
+    "kids": true
+  },
+  {
+    "id": "spotify-kids",
+    "name": {
+      "nl": "Spotify Kids",
+      "en": "Spotify Kids"
+    },
+    "file": "spotify-kids.json",
+    "kids": true
+  },
+  {
     "id": "movies",
     "name": {
       "nl": "Films",
@@ -27,22 +45,13 @@
     "kids": false
   },
   {
-    "id": "games",
+    "id": "videogames",
     "name": {
-      "nl": "Games",
-      "en": "Games"
+      "nl": "Videogames",
+      "en": "Videogames"
     },
-    "file": "games.json",
+    "file": "videogames.json",
     "kids": false
-  },
-  {
-    "id": "kpop",
-    "name": {
-      "nl": "K-pop",
-      "en": "K-pop"
-    },
-    "file": "kpop.json",
-    "kids": true
   },
   {
     "id": "netflix",
