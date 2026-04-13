@@ -87,7 +87,13 @@ h1 {
   justify-content: center;
 }
 
-.btn-help:hover {
+.btn-help.active {
+  background: #5eead4;
+  border-color: #5eead4;
+  color: #0a0f1a;
+}
+
+.btn-help:hover:not(.active) {
   background: rgba(94, 234, 212, 0.15);
 }
 

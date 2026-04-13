@@ -85,14 +85,19 @@
   els.btnHelp.addEventListener('click', () => {
     renderHelp();
     els.helpOverlay.classList.remove('hidden');
+    els.btnHelp.classList.add('active');
   });
 
   els.helpClose.addEventListener('click', () => {
     els.helpOverlay.classList.add('hidden');
+    els.btnHelp.classList.remove('active');
   });
 
   els.helpOverlay.addEventListener('click', (e) => {
-    if (e.target === els.helpOverlay) els.helpOverlay.classList.add('hidden');
+    if (e.target === els.helpOverlay) {
+      els.helpOverlay.classList.add('hidden');
+      els.btnHelp.classList.remove('active');
+    }
   });
 
   function t(key) { return ui[currentLang][key]; }
