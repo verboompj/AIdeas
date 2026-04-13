@@ -2,10 +2,55 @@
   {
     "id": "disney",
     "name": {
-      "nl": "Disney",
-      "en": "Disney"
+      "nl": "Disney & Sprookjes",
+      "en": "Disney & Fairy Tales"
     },
     "file": "disney.json",
+    "kids": true
+  },
+  {
+    "id": "dieren",
+    "name": {
+      "nl": "Dieren",
+      "en": "Animals"
+    },
+    "file": "dieren.json",
+    "kids": true
+  },
+  {
+    "id": "superhelden",
+    "name": {
+      "nl": "Superhelden",
+      "en": "Superheroes"
+    },
+    "file": "superhelden.json",
+    "kids": true
+  },
+  {
+    "id": "beroepen",
+    "name": {
+      "nl": "Beroepen",
+      "en": "Professions"
+    },
+    "file": "beroepen.json",
+    "kids": true
+  },
+  {
+    "id": "voertuigen",
+    "name": {
+      "nl": "Voertuigen",
+      "en": "Vehicles"
+    },
+    "file": "voertuigen.json",
+    "kids": true
+  },
+  {
+    "id": "instrumenten",
+    "name": {
+      "nl": "Muziekinstrumenten",
+      "en": "Musical Instruments"
+    },
+    "file": "instrumenten.json",
     "kids": true
   },
   {
@@ -97,6 +142,15 @@
     "kids": false
   },
   {
+    "id": "landen-hoofdsteden",
+    "name": {
+      "nl": "Landen & Hoofdsteden",
+      "en": "Countries & Capitals"
+    },
+    "file": "landen-hoofdsteden.json",
+    "kids": false
+  },
+  {
     "id": "sports",
     "name": {
       "nl": "Sport",
@@ -148,6 +202,15 @@
       "en": "Internet"
     },
     "file": "internet.json",
+    "kids": false
+  },
+  {
+    "id": "apps-social",
+    "name": {
+      "nl": "Apps & Social Media",
+      "en": "Apps & Social Media"
+    },
+    "file": "apps-social.json",
     "kids": false
   },
   {
