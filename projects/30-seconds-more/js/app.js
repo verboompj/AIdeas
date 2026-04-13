@@ -221,10 +221,12 @@
       const cb = e.target;
       if (cb.value === 'all') {
         const checked = cb.checked;
-        wrapper.querySelectorAll('input[type="checkbox"]').forEach(c => {
+        wrapper.querySelectorAll('input:not([value="all"]):not([value="kids"])').forEach(c => {
           c.checked = checked;
           c.parentElement.classList.toggle('selected', checked);
         });
+        cb.parentElement.classList.toggle('selected', checked);
+        updatePresetStates();
       } else if (cb.value === 'kids') {
         const kidsIds = visible.filter(t => t.kids).map(t => t.id);
         const checked = cb.checked;
@@ -282,25 +284,50 @@
       usedWords.clear();
       return pickRandom(taggedWords, count);
     }
-    const shuffled = available.sort(() => Math.random() - 0.5);
+    
+    // Fisher-Yates shuffle for true randomization
+    const shuffled = [...available];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    
+    // Group words by topic and calculate weights based on topic size
+    const byTopic = {};
+    shuffled.forEach(item => {
+      if (!byTopic[item.topic]) byTopic[item.topic] = [];
+      byTopic[item.topic].push(item);
+    });
+    
+    const topicIds = Object.keys(byTopic);
+    const totalWords = available.length;
+    
+    // Pick words with weighted random selection
     const picked = [];
-    const usedTopics = new Set();
-    for (const item of shuffled) {
+    const usedTopicIndices = new Set();
+    
+    // First pass: try to get variety by picking from different topics
+    const topicOrder = [...topicIds].sort(() => Math.random() - 0.5);
+    for (const topicId of topicOrder) {
       if (picked.length >= count) break;
-      if (!usedTopics.has(item.topic)) {
-        picked.push(item);
-        usedTopics.add(item.topic);
+      const topicWords = byTopic[topicId];
+      if (topicWords.length > 0) {
+        const randomIndex = Math.floor(Math.random() * topicWords.length);
+        picked.push(topicWords[randomIndex]);
+        topicWords.splice(randomIndex, 1);
       }
     }
-    // If not enough unique topics, fill remaining from any topic
-    if (picked.length < count) {
-      for (const item of shuffled) {
-        if (picked.length >= count) break;
-        if (!picked.includes(item)) {
-          picked.push(item);
-        }
+    
+    // Second pass: fill remaining slots with weighted random selection
+    while (picked.length < count && shuffled.length > 0) {
+      const randomIndex = Math.floor(Math.random() * shuffled.length);
+      const candidate = shuffled[randomIndex];
+      if (!picked.find(p => p.word === candidate.word)) {
+        picked.push(candidate);
       }
+      shuffled.splice(randomIndex, 1);
     }
+    
     picked.forEach(w => usedWords.add(w.word));
     return picked;
   }

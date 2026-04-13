@@ -72,14 +72,6 @@
     "kids": true
   },
   {
-    "id": "youtube-nl",
-    "name": {
-      "nl": "YouTube (NL)"
-    },
-    "file": "youtube-nl.json",
-    "kids": true
-  },
-  {
     "id": "dutch-celebrities",
     "name": {
       "nl": "Nederlandse BN'ers"
