@@ -65,10 +65,10 @@
   {
     "id": "spotify-kids",
     "name": {
-      "nl": "Spotify Kids",
-      "en": "Spotify Kids"
+      "nl": "Muziek Kids",
+      "en": "Kids Music"
     },
-    "file": "spotify-kids.json",
+    "file": "muziek-kids.json",
     "kids": true
   },
   {
@@ -110,10 +110,10 @@
   {
     "id": "netflix-kids",
     "name": {
-      "nl": "Netflix Kids",
-      "en": "Netflix Kids"
+      "nl": "Films Kids",
+      "en": "Movies Kids"
     },
-    "file": "netflix-kids.json",
+    "file": "movies-kids.json",
     "kids": true
   },
   {
