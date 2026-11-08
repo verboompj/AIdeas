@@ -7,6 +7,10 @@
 ## Problem / Opportunity
 Critical thinking is essential for people: questioning claims, weighing evidence, challenging assumptions, and forming their own judgments. Outsourcing that thinking to AI risks replacing understanding with acceptance. AI can support our thinking, but it should not take over our judgment or responsibility.
 
+A convincing answer is not automatically a correct answer. Critical thinking helps us assess **what we can believe, why, and with what degree of uncertainty**. It reveals errors, missing context, and hidden assumptions, allowing us to make more considered decisions.
+
+Working through that thinking process ourselves also builds understanding: we learn not only *what* the answer is, but *how* we arrive at it and when it no longer applies. If we leave that to AI as well, we risk becoming dependent on conclusions we cannot independently assess, while still bearing the consequences.
+
 The core concern is not just expecting AI to provide the answer. It is also expecting AI to develop the thesis, formulate the question, and carry out the reasoning process through which an answer is formed. This outsources the entire intellectual process, not merely its final output. Checking an AI-generated answer afterwards is not a substitute for learning how to frame a problem and reason towards an answer ourselves.
 
 When validation, analysis, supporting evidence and justification, and verification are also left to AI, the human no longer independently evaluates the reasoning or its outcome. AI is then relied on both to produce the argument and to assess whether it holds up. Without independent human scrutiny, an AI-generated justification can be mistaken for validation, leaving the person to accept and relay a conclusion rather than understand and test it.
@@ -27,6 +31,10 @@ When validation, analysis, supporting evidence and justification, and verificati
 
 ### Probleem / Kans
 Kritisch denken is essentieel voor mensen: beweringen bevragen, bewijs afwegen, aannames ter discussie stellen en een eigen oordeel vormen. Door dat denken aan AI uit te besteden, dreigt begrip plaats te maken voor klakkeloze aanvaarding. AI kan ons denken ondersteunen, maar mag ons oordeel of onze verantwoordelijkheid niet overnemen.
+
+Omdat een overtuigend antwoord niet automatisch een juist antwoord is. Kritisch denken helpt ons beoordelen **wat we kunnen geloven, waarom en met welke onzekerheid**. Het maakt fouten, ontbrekende context en verborgen aannames zichtbaar, zodat we bewuster beslissingen nemen.
+
+Het zelf doorlopen van dat denkproces bouwt bovendien begrip op: je leert niet alleen *wat* het antwoord is, maar ook *hoe* je ertoe komt en wanneer het niet meer geldt. Als we ook dat aan AI overlaten, riskeren we afhankelijk te worden van conclusies die we niet zelfstandig kunnen beoordelen—terwijl wij wel de gevolgen dragen.
 
 De kern van het probleem is niet alleen dat we verwachten dat AI het antwoord geeft. We verwachten ook dat AI de thesis ontwikkelt, de vraag formuleert en het denkproces uitvoert waarmee een antwoord tot stand komt. Daarmee besteden we het volledige intellectuele proces uit, niet alleen het eindresultaat. Achteraf een door AI gegenereerd antwoord controleren is geen vervanging voor zelf leren een probleem te formuleren en naar een antwoord toe te redeneren.
 
