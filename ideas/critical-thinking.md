@@ -7,6 +7,8 @@
 ## Problem / Opportunity
 Critical thinking is essential for people: questioning claims, weighing evidence, challenging assumptions, and forming their own judgments. Outsourcing that thinking to AI risks replacing understanding with acceptance. AI can support our thinking, but it should not take over our judgment or responsibility.
 
+The core concern is not just expecting AI to provide the answer. It is also expecting AI to develop the thesis, formulate the question, and carry out the reasoning process through which an answer is formed. This outsources the entire intellectual process, not merely its final output. Checking an AI-generated answer afterwards is not a substitute for learning how to frame a problem and reason towards an answer ourselves.
+
 ## Rough Solution
 <!-- How might this be solved? Keep it brief. -->
 
