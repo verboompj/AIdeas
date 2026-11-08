@@ -11,5 +11,5 @@ Critical thinking is essential for people: questioning claims, weighing evidence
 <!-- How might this be solved? Keep it brief. -->
 
 ## Notes
-- **Critical also means essential.** Critical thinking is not just about criticism or finding faults; thinking for ourselves is essential.
+- **Critical as essential.** "Critical" can also mean "essential." For that meaning, the Dutch translation "essentieel" is more fitting than "kritiek" or "kritieke." This adds a useful layer to "critical thinking": it is not only about examining claims, but also about thinking as an essential human activity. The standard Dutch term remains "kritisch denken."
 - **The "meat proxy" risk.** A person can become a human relay who receives AI-generated output and presents or passes it on without examining it. Being the recipient and messenger does not mean they understand or have verified what they are conveying. The human role should be to question, interpret, and take responsibility—not merely receive and repeat.
