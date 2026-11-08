@@ -11,9 +11,6 @@ The core concern is not just expecting AI to provide the answer. It is also expe
 
 When validation, analysis, supporting evidence and justification, and verification are also left to AI, the human no longer independently evaluates the reasoning or its outcome. AI is then relied on both to produce the argument and to assess whether it holds up. Without independent human scrutiny, an AI-generated justification can be mistaken for validation, leaving the person to accept and relay a conclusion rather than understand and test it.
 
-## Rough Solution
-<!-- How might this be solved? Keep it brief. -->
-
 ## Notes
 - **Critical as essential.** "Critical" can also mean "essential." For that meaning, the Dutch translation "essentieel" is more fitting than "kritiek" or "kritieke." This adds a useful layer to "critical thinking": it is not only about examining claims, but also about thinking as an essential human activity. The standard Dutch term remains "kritisch denken."
 - **The "meat proxy" risk.** A person can become a human relay who receives AI-generated output and presents or passes it on without examining it. Being the recipient and messenger does not mean they understand or have verified what they are conveying. The human role should be to question, interpret, and take responsibility—not merely receive and repeat.
@@ -34,9 +31,6 @@ Kritisch denken is essentieel voor mensen: beweringen bevragen, bewijs afwegen, 
 De kern van het probleem is niet alleen dat we verwachten dat AI het antwoord geeft. We verwachten ook dat AI de thesis ontwikkelt, de vraag formuleert en het denkproces uitvoert waarmee een antwoord tot stand komt. Daarmee besteden we het volledige intellectuele proces uit, niet alleen het eindresultaat. Achteraf een door AI gegenereerd antwoord controleren is geen vervanging voor zelf leren een probleem te formuleren en naar een antwoord toe te redeneren.
 
 Wanneer ook de validatie, analyse, bewijsvoering, onderbouwing en controle aan AI worden overgelaten, beoordeelt de mens niet langer zelfstandig de redenering of de uitkomst. We vertrouwen dan op AI om zowel het betoog te produceren als te beoordelen of het standhoudt. Zonder onafhankelijke menselijke toetsing kan een door AI gegenereerde onderbouwing voor validatie worden aangezien. De mens aanvaardt dan een conclusie en geeft die door, in plaats van haar te begrijpen en te toetsen.
-
-### Globale oplossing
-<!-- Hoe zou dit opgelost kunnen worden? Houd het kort. -->
 
 ### Notities
 - **Critical als essentieel.** Het Engelse "critical" kan ook "essential" betekenen. Voor die betekenis past de Nederlandse vertaling "essentieel" beter dan "kritiek" of "kritieke". Dit voegt een betekenislaag toe aan "critical thinking": het gaat niet alleen om het onderzoeken van beweringen, maar ook om denken als een essentiële menselijke activiteit. De gebruikelijke Nederlandse term blijft "kritisch denken".
