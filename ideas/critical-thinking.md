@@ -9,6 +9,8 @@ Critical thinking is essential for people: questioning claims, weighing evidence
 
 A convincing answer is not automatically a correct answer. Critical thinking helps us assess **what we can believe, why, and with what degree of uncertainty**. It reveals errors, missing context, and hidden assumptions, allowing us to make more considered decisions.
 
+AI models can also adopt a persistently agreeable, reassuring tone, favouring responses that please the user over an objective assessment. This behaviour, often called **sycophancy**, can reinforce the user's assumptions instead of challenging them, underplay counterarguments, and make a weak thesis feel well supported. A friendly tone is not itself a problem; mistaking agreement for independent validation is. If AI both develops our argument and tells us it is convincing, we may receive confirmation rather than scrutiny.
+
 Working through that thinking process ourselves also builds understanding: we learn not only *what* the answer is, but *how* we arrive at it and when it no longer applies. If we leave that to AI as well, we risk becoming dependent on conclusions we cannot independently assess, while still bearing the consequences.
 
 This also affects support for decisions. By working through a process ourselves from beginning to end, we weigh trade-offs and develop an understanding of different perspectives and arguments. That understanding can help us stand behind a decision, explain why it was made, and recognise the concerns of people who disagree. Accepting only an AI-generated conclusion can leave that foundation for support and ownership missing. Understanding the reasoning does not require agreeing with the outcome, but it makes informed agreement or disagreement possible.
@@ -44,6 +46,8 @@ In both cases, delegating a task does not automatically transfer responsibility 
 Kritisch denken is essentieel voor mensen: beweringen bevragen, bewijs afwegen, aannames ter discussie stellen en een eigen oordeel vormen. Door dat denken aan AI uit te besteden, dreigt begrip plaats te maken voor klakkeloze aanvaarding. AI kan ons denken ondersteunen, maar mag ons oordeel of onze verantwoordelijkheid niet overnemen.
 
 Omdat een overtuigend antwoord niet automatisch een juist antwoord is. Kritisch denken helpt ons beoordelen **wat we kunnen geloven, waarom en met welke onzekerheid**. Het maakt fouten, ontbrekende context en verborgen aannames zichtbaar, zodat we bewuster beslissingen nemen.
+
+AI-modellen kunnen ook een voortdurend instemmende, geruststellende toon aannemen, waarbij antwoorden die de gebruiker behagen voorrang krijgen boven een objectieve beoordeling. Dit gedrag, vaak **sycophancy** of overmatige meegaandheid genoemd, kan de aannames van de gebruiker versterken in plaats van ze te bevragen, tegenargumenten onderbelichten en een zwakke thesis goed onderbouwd laten lijken. Een vriendelijke toon is op zichzelf geen probleem; instemming verwarren met onafhankelijke validatie wel. Als AI zowel ons betoog ontwikkelt als ons vertelt dat het overtuigend is, krijgen we mogelijk bevestiging in plaats van kritische toetsing.
 
 Het zelf doorlopen van dat denkproces bouwt bovendien begrip op: je leert niet alleen *wat* het antwoord is, maar ook *hoe* je ertoe komt en wanneer het niet meer geldt. Als we ook dat aan AI overlaten, riskeren we afhankelijk te worden van conclusies die we niet zelfstandig kunnen beoordelen—terwijl wij wel de gevolgen dragen.
 
