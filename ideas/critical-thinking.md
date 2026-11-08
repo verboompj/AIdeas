@@ -9,6 +9,8 @@ Critical thinking is essential for people: questioning claims, weighing evidence
 
 The core concern is not just expecting AI to provide the answer. It is also expecting AI to develop the thesis, formulate the question, and carry out the reasoning process through which an answer is formed. This outsources the entire intellectual process, not merely its final output. Checking an AI-generated answer afterwards is not a substitute for learning how to frame a problem and reason towards an answer ourselves.
 
+When validation, analysis, supporting evidence and justification, and verification are also left to AI, the human no longer independently evaluates the reasoning or its outcome. AI is then relied on both to produce the argument and to assess whether it holds up. Without independent human scrutiny, an AI-generated justification can be mistaken for validation, leaving the person to accept and relay a conclusion rather than understand and test it.
+
 ## Rough Solution
 <!-- How might this be solved? Keep it brief. -->
 
