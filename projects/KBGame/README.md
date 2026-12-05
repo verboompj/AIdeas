@@ -6,7 +6,9 @@
 
 Open [preview.html](preview.html) in a browser for an offline, interactive simulation with editable team names, scoring/correction controls, reset confirmation, and the two-button hold gesture. The logo is embedded in the file.
 
-This is a proposed custom UI, not the built-in ESPHome page and not a connection to an ESP32. Scores reset on reload; names are saved in browser storage when available. Use keyboard **A** and **B**, or two fingers on the simulated buttons, to try the one-second reset.
+This file is a simulation, not a connection to an ESP32. Scores reset on reload; names are saved in browser storage when available. Use keyboard **A** and **B**, or two fingers on the simulated buttons, to try the one-second reset.
+
+The real device page is [scoreboard.html](components/kbgame_web/scoreboard.html), embedded by the `kbgame_web` ESPHome component. After flashing the configuration in [ESPHOME.md](ESPHOME.md), opening the device's root address shows the orange/black scoreboard with the logo and live device state. Do not open that HTML file directly to control hardware: its API calls must go to the ESP32 that serves it.
 
 ## Build concept
 
@@ -34,7 +36,7 @@ Club: **ZKV Oranje Zwart, Zwolle** — [official website](https://oranje-zwart.n
 | Team B button | Black cap, white **B +1** lettering |
 | Control-strip logo | White club logo on the black background |
 | Field | Keep green playing surface, white lines, and yellow baskets |
-| Web interface title | **Oranje Zwart KBGame**; retain the built-in offline ESPHome layout |
+| Web interface title | **Oranje Zwart KBGame**; custom orange/black scoreboard with locally embedded logo |
 | Default Team A name | **Oranje Zwart**; still editable through the web page |
 | Browser name / score colours | Neutral team names, deep-orange scores |
 
@@ -49,7 +51,7 @@ Logo assets downloaded from the official club website:
 
 The supplied raster assets suit previews and small prototype decals; ask the club for a vector or higher-resolution original before final production. Logo rights remain with the club; these assets are not presented as project-owned or freely licensed. Obtain the club's permission for promotional or commercial use.
 
-The OLED remains monochrome. Logos are supplied for the case and documentation, not silently fetched from the internet during play or embedded into the standard ESPHome page. The SSID remains `KBGame-Scoreboard` and the hostname remains `kbgame.local`.
+The OLED remains monochrome. The device webpage embeds the club logo in firmware; it is not fetched from the internet during play or displayed on the OLED. The SSID remains `KBGame-Scoreboard` and the hostname remains `kbgame.local`.
 
 ## 1. Start with the field
 
@@ -189,16 +191,18 @@ The complete configuration lives only in [ESPHOME.md](ESPHOME.md), with the `kbg
 - No Home Assistant, MQTT broker, cloud service, or internet connection required during play.
 - Device name: `kbgame`; always-on SSID: `KBGame-Scoreboard`, with simultaneous home Wi-Fi connectivity when available.
 - Scores bounded to 0–99, allowing a readable two-digit display. Web minus buttons correct accidental points.
-- Team names support up to 32 characters. On the OLED, short names stay still and longer names scroll within their own column; both scores remain fixed and visible.
+- Team names support up to 32 UTF-8 bytes (32 ASCII characters). On the OLED, 9 px names stay still when they fit and scroll within their own column otherwise; both 16 px scores remain fixed and visible.
 - Scores remain in RAM and intentionally reset after power loss/reboot. Team names persist in flash; allow at least 10 seconds after editing before removing power.
 - Single-button points are awarded on **release**, not press. This prevents a reset gesture from first adding a point to each team.
 - Once both buttons overlap, scoring is suppressed until both are released. A reset fires once per gesture after one continuous second with both down.
 
-Follow [ESPHOME.md](ESPHOME.md#validate-build-and-flash) for the first USB flash. The firmware and embedded web assets need internet to build, but not during play. Compilation and on-device verification remain hardware implementation milestones.
+Follow [ESPHOME.md](ESPHOME.md#validate-build-and-flash) for USB flashing or an existing device's wireless update. The firmware and embedded web assets need internet to build, but not during play. The complete configuration has passed ESPHome 2026.11.2 validation/compilation; on-device verification remains a hardware implementation milestone.
 
 ## 5. Website hosted on the ESP32
 
-For version one, use **ESPHome's built-in version 3 web interface**, embedded locally with `local: true`. It provides the required score sensors, action buttons, and editable team-name text entities. It is an entity-control page, not a bespoke graphical korfball app.
+Use the **custom orange/black scoreboard**, served by the small `kbgame_web` external component in this repository. It embeds the HTML, CSS, JavaScript, and official logo in flash and displays neutral team names, deep-orange scores, plus/minus controls, editable names, and a confirmed reset. No CDN, browser storage, or internet connection is needed during play.
+
+ESPHome's built-in version 3 interface remains embedded with `local: true`, available through the **Standard ESPHome controls** link at `/?esphome=1`. The custom page does not replace the scoring logic, GPIO handling, Wi-Fi, or OLED driver.
 
 The ESP32 is the single source of truth. Physical buttons and browser actions update the same score variables; score publications are streamed to connected pages. Reopening the page loads the current state rather than starting a new match. The OLED refreshes within approximately 250 ms.
 
@@ -209,19 +213,19 @@ The ESP32 is the single source of truth. Physical buttons and browser actions up
 | Connected to home Wi-Fi | Same LAN, without client isolation | `http://kbgame.local/`, or the ESP32's router-assigned IP |
 | Always-on AP, whether or not home Wi-Fi is available | Join `KBGame-Scoreboard` | `http://192.168.4.1/` |
 
-Enter the web username/password, check the scores, edit either name, or press the appropriate plus/minus button. **The built-in reset button is immediate and has no undo or confirmation dialog**; its label makes this explicit.
+Enter the web username/password, check the scores, edit either name, or press the appropriate plus/minus button. Resetting from the custom scoreboard requires confirmation. **The reset button on the standard ESPHome page is still immediate and has no undo**; its label makes this explicit.
 
 mDNS names do not work on every phone/network. Use a DHCP reservation in the home router if a predictable home-network IP is needed. Do not hard-code a home IP without knowing the subnet.
 
 Keep this an authenticated **local-only HTTP service**. HTTP is not end-to-end encrypted; use trusted Wi-Fi and unique credentials. Do not port-forward it or expose it to the internet. Native OTA is password-protected; browser OTA is disabled in the reference.
 
-### Optional custom website, later
+### How the custom page connects
 
-Only add a bespoke scoreboard page if the built-in page proves too cumbersome. It should have large A/B scoring controls, live scores, short editable team names, correction controls, a connection indicator, and a confirmed reset.
+The component handles `/`, `/scoreboard`, and `/kbgame-logo.jpg`, registered before the built-in page through ESPHome's web-server authentication/origin middleware. The root query `?esphome=1` passes through to the standard interface. The HTML is gzip-compressed at build time; the JPEG is also served directly from flash.
 
-A custom page must still be **served from the ESP32 with all assets local**; an external website/CDN would defeat offline use. Arbitrary HTML routes are not provided by ordinary `web_server` YAML: use a maintained ESPHome external component/custom handler or evaluate custom firmware. This is a separate implementation decision, not something the reference silently assumes.
+The browser subscribes to `/events` for initial state and live physical/web updates. It sends POST requests to ESPHome's existing button and text entities; it never increments independent browser counters. Controls stay disabled until all four score/name states arrive and pause on disconnection. Failed commands are not automatically retried, avoiding duplicate points; check the displayed state before trying again.
 
-Use the ESPHome REST API for commands and `/events` for live updates; use server state rather than independent browser counters. URL paths depend on the ESPHome release: current documentation uses encoded **entity names**, while older releases used object IDs. Check the flashed version before writing a custom client. Display edited names as text, not HTML.
+This integration targets **ESPHome 2026.11.2 or newer**, using encoded entity names rather than legacy object IDs. Keep the configured entity names in the reference unchanged; the editable team-name values can change freely. Edited values are rendered as text, not HTML. Saving names sends two independent requests, so a connection failure can save one name but not the other; the page reports uncertainty rather than claiming both saved.
 
 ## 6. Dual-mode Wi-Fi: always-on SSID plus home connection
 
