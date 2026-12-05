@@ -21,7 +21,7 @@ A miniature korfball field with two baskets, a small scoreboard display, and two
 | Web page | View scores, add/subtract points, rename teams, reset match |
 | Power on | Start at 0–0; restore saved team names |
 
-This is a **build specification and reference configuration**, not a fabricated enclosure or hardware-tested firmware. Dimensions assume a classic ESP32 DevKit and a four-pin OLED; measure the purchased modules before making their mounting holes.
+This is a **build specification and reference configuration**, not a fabricated enclosure or hardware-tested firmware. The selected controller is a Seeed Studio XIAO ESP32S3 with a four-pin OLED; measure the purchased modules before making their mounts.
 
 ### Light club branding
 
@@ -109,9 +109,9 @@ Use plywood or another suitable sheet material for this first case. Dry-fit and 
 Recommended construction:
 
 1. Use the cut list above for 3 mm sheet construction. Keep at least 30 mm clear internal height after mounting supports.
-2. Put the ESP32 and OLED on insulating standoffs, secured with screws rather than loose glue. Leave access to the ESP32 BOOT/EN buttons.
+2. Mount the XIAO on a small carrier/perfboard or printed clip; do not drill the controller PCB. Secure its carrier and the OLED on insulating mounts rather than loose glue. Leave access to the XIAO BOOT/RESET buttons.
 3. Drill button holes to the selected buttons' actual mounting diameter. For the proposed 0.96-inch OLED, start with an approximately 24 × 14 mm viewing window, then adjust to the measured active area. Screw its PCB to a bracket underneath.
-4. Keep the ESP32 antenna at an outer plastic edge, away from metal, wiring bundles, and copper-backed field material. Follow the selected board's antenna-clearance guidance.
+4. Connect the supplied external Wi-Fi antenna to the XIAO's U.FL connector. Position the antenna at an outer plastic edge, away from metal, wiring bundles, and copper-backed field material; do not cover it with conductive material. Follow Seeed's antenna guidance.
 5. Add cable strain relief, four rubber feet, and screw access from below. Keep cables clear of the basket mounting points.
 
 A 600 mm top exceeds many hobby printers' beds. Use cut sheet material or split a printed shell into joined sections. PETG is a practical shell material; PLA is suitable for indoor prototypes but should not be left in a hot car. This design is not weatherproof.
@@ -122,7 +122,8 @@ A 600 mm top exceeds many hobby printers' beds. Use cut sheet material or split 
 
 | Qty | Component | Selection / purpose |
 | --- | --- | --- |
-| 1 | Classic ESP32-WROOM-32 DevKit | 4 MB flash minimum; USB programming and power; reference pin map below |
+| 1 | Seeed Studio XIAO ESP32S3 | 8 MB flash; 21 × 17.8 mm board; USB-C programming and power |
+| 1 | XIAO external Wi-Fi antenna | Usually supplied with the board; connect to its U.FL socket |
 | 1 | 0.96-inch 128 × 64 I²C OLED | SSD1306, four pins, 3.3 V compatible, usually address `0x3C` |
 | 2 | Normally-open momentary pushbuttons | Non-latching, preferably unlit; different colours |
 | 1 | USB supply | Regulated 5 V, at least 1 A |
@@ -137,19 +138,19 @@ The small OLED is intended for tabletop viewing, not a full-sized sports hall. A
 
 ## 3. Wiring scheme
 
-This pin map is for a **classic ESP32 DevKit**, not an ESP32-C3/S3 board. Use GPIO numbers printed on the board, not physical header position.
+This pin map is for the **Seeed Studio XIAO ESP32S3**, not a classic ESP32 DevKit. The configuration uses chip GPIO numbers; the table also gives the XIAO `D` labels. In particular, **D4 = GPIO5** and **D5 = GPIO6**.
 
 | From | To | Notes |
 | --- | --- | --- |
 | USB 5 V supply | ESP32 USB socket | Power through the board's USB input |
 | ESP32 `3V3` | OLED `VCC` | Keep OLED and I²C pull-ups at 3.3 V |
 | ESP32 `GND` | OLED `GND` | Common ground |
-| ESP32 `GPIO21` | OLED `SDA` | I²C data |
-| ESP32 `GPIO22` | OLED `SCL` | I²C clock |
-| ESP32 `GPIO25` | Team A button contact 1 | Input with internal pull-up |
-| Team A button contact 2 | ESP32 `GND` | Press pulls GPIO25 low |
-| ESP32 `GPIO26` | Team B button contact 1 | Input with internal pull-up |
-| Team B button contact 2 | ESP32 `GND` | Press pulls GPIO26 low |
+| XIAO `D4` / `GPIO5` | OLED `SDA` | I²C data |
+| XIAO `D5` / `GPIO6` | OLED `SCL` | I²C clock |
+| XIAO `D0` / `GPIO1` | Team A button contact 1 | Input with internal pull-up |
+| Team A button contact 2 | XIAO `GND` | Press pulls GPIO1 low |
+| XIAO `D1` / `GPIO2` | Team B button contact 1 | Input with internal pull-up |
+| Team B button contact 2 | XIAO `GND` | Press pulls GPIO2 low |
 
 Both buttons are **active-low**. No external resistor is required for short internal wiring; the configuration enables the internal pull-ups. For longer/noisy wiring, consider a 10 kΩ pull-up to 3.3 V per input and test debounce again.
 
@@ -248,3 +249,4 @@ No internet-loss detection is necessary. Routing internet traffic through the de
 - [ESPHome Template Text](https://esphome.io/components/text/template/): editable/restored team names.
 - [ESPHome SSD1306 OLED](https://esphome.io/components/display/ssd1306/): driver, I²C wiring, and rendering.
 - [ESPHome Web Server API](https://esphome.io/web-api/): commands and server-sent state events.
+- [Seeed XIAO ESP32S3 pinout](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/#hardware-overview): board pin mapping, power, boot pins, and external antenna.

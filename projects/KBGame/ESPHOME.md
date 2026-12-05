@@ -2,15 +2,17 @@
 
 Copy the first YAML block to `kbgame.yaml` and the second to `secrets.yaml`, in the same directory. Replace the secret placeholders before flashing. This Markdown file itself is not an ESPHome input file.
 
-**Hardware:** classic ESP32-WROOM-32 DevKit, SSD1306 128x64 I2C OLED at `0x3C`, and two normally-open buttons.
+**Hardware:** Seeed Studio XIAO ESP32S3, SSD1306 128x64 I2C OLED at `0x3C`, and two normally-open buttons. Connect the XIAO's external Wi-Fi antenna.
 
 | Connection | ESP32 pin |
 | --- | --- |
 | OLED VCC / GND | 3V3 / GND |
-| OLED SDA / SCL | GPIO21 / GPIO22 |
-| Team A button | GPIO25 to GND when pressed |
-| Team B button | GPIO26 to GND when pressed |
-| Power | USB, regulated 5 V |
+| OLED SDA / SCL | D4 / GPIO5 and D5 / GPIO6 |
+| Team A button | D0 / GPIO1 to GND when pressed |
+| Team B button | D1 / GPIO2 to GND when pressed |
+| Power | USB-C, regulated 5 V |
+
+The YAML uses chip GPIO numbers, not XIAO `D` labels. D4 is GPIO5, not GPIO4. These assignments use exposed XIAO pins and avoid the ESP32-S3 boot-strapping pins; do not reuse the classic ESP32 pin map.
 
 The device always broadcasts **KBGame-Scoreboard**, while also connecting to home Wi-Fi when available. Use an ESPHome release supporting `wifi.ap.ap_mode: always_on`.
 
@@ -24,7 +26,8 @@ esphome:
   friendly_name: Oranje Zwart KBGame
 
 esp32:
-  board: esp32dev
+  board: seeed_xiao_esp32s3
+  flash_size: 8MB
   framework:
     type: esp-idf
 
@@ -60,8 +63,8 @@ preferences:
 
 i2c:
   id: oled_bus
-  sda: GPIO21
-  scl: GPIO22
+  sda: GPIO5
+  scl: GPIO6
   scan: true
   frequency: 100kHz
 
@@ -168,7 +171,7 @@ binary_sensor:
     id: physical_a
     internal: true
     pin:
-      number: GPIO25
+      number: GPIO1
       mode:
         input: true
         pullup: true
@@ -179,7 +182,7 @@ binary_sensor:
     id: physical_b
     internal: true
     pin:
-      number: GPIO26
+      number: GPIO2
       mode:
         input: true
         pullup: true
