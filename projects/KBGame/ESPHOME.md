@@ -4,7 +4,7 @@ Copy the first YAML block to `kbgame.yaml` and the second to `secrets.yaml`, in 
 
 **Hardware:** Seeed Studio XIAO ESP32S3, SSD1306 128x64 I2C OLED at `0x3C`, and two normally-open buttons. Connect the XIAO's external Wi-Fi antenna.
 
-| Connection | ESP32 pin |
+| Connection | XIAO pin / connector |
 | --- | --- |
 | OLED VCC / GND | 3V3 / GND |
 | OLED SDA / SCL | D4 / GPIO5 and D5 / GPIO6 |
@@ -13,6 +13,8 @@ Copy the first YAML block to `kbgame.yaml` and the second to `secrets.yaml`, in 
 | Power | USB-C, regulated 5 V |
 
 The YAML uses chip GPIO numbers, not XIAO `D` labels. D4 is GPIO5, not GPIO4. These assignments use exposed XIAO pins and avoid the ESP32-S3 boot-strapping pins; do not reuse the classic ESP32 pin map.
+
+See the [connection schematic](README.md#connection-schematic) for the OLED, both buttons, USB power, and external antenna wiring.
 
 The device always broadcasts **KBGame-Scoreboard**, while also connecting to home Wi-Fi when available. Use an ESPHome release supporting `wifi.ap.ap_mode: always_on`.
 

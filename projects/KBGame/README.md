@@ -142,15 +142,34 @@ This pin map is for the **Seeed Studio XIAO ESP32S3**, not a classic ESP32 DevKi
 
 | From | To | Notes |
 | --- | --- | --- |
-| USB 5 V supply | ESP32 USB socket | Power through the board's USB input |
-| ESP32 `3V3` | OLED `VCC` | Keep OLED and I²C pull-ups at 3.3 V |
-| ESP32 `GND` | OLED `GND` | Common ground |
+| USB 5 V supply | XIAO USB-C socket | Power through the board's USB input |
+| XIAO `3V3` | OLED `VCC` | Keep OLED and I²C pull-ups at 3.3 V |
+| XIAO `GND` | OLED `GND` | Common ground |
 | XIAO `D4` / `GPIO5` | OLED `SDA` | I²C data |
 | XIAO `D5` / `GPIO6` | OLED `SCL` | I²C clock |
 | XIAO `D0` / `GPIO1` | Team A button contact 1 | Input with internal pull-up |
 | Team A button contact 2 | XIAO `GND` | Press pulls GPIO1 low |
 | XIAO `D1` / `GPIO2` | Team B button contact 1 | Input with internal pull-up |
 | Team B button contact 2 | XIAO `GND` | Press pulls GPIO2 low |
+
+### Connection schematic
+
+```text
+Regulated 5 V USB supply -----> XIAO USB-C socket
+
+Seeed XIAO ESP32S3              SSD1306 I2C OLED (128x64)
+  3V3 ------------------------ VCC
+  GND ------------------------ GND
+  D4 / GPIO5 ----------------- SDA
+  D5 / GPIO6 ----------------- SCL
+
+  D0 / GPIO1 ----o / o--------- GND   Team A button (normally open)
+  D1 / GPIO2 ----o / o--------- GND   Team B button (normally open)
+
+  U.FL socket ---------------- External Wi-Fi antenna
+```
+
+All `GND` connections return to the same XIAO ground. The button symbols show the unpressed state; pressing closes the connection to ground. Both buttons use internal pull-ups enabled in [ESPHOME.md](ESPHOME.md), so no series resistor is needed. Holding both for one second resets the scores.
 
 Both buttons are **active-low**. No external resistor is required for short internal wiring; the configuration enables the internal pull-ups. For longer/noisy wiring, consider a 10 kΩ pull-up to 3.3 V per input and test debounce again.
 
