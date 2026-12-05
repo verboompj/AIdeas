@@ -40,7 +40,7 @@ Club: **ZKV Oranje Zwart, Zwolle** — [official website](https://oranje-zwart.n
 
 Suggested fabrication colours are deep orange **`#C44E00`**, near-black **`#111111`**, and white **`#FFFFFF`**. The browser preview uses the same deep-orange accent, without pink or yellow accents. These are project colour choices, not verified official club colour specifications. Keep the club's monochrome logo unchanged rather than recolouring it.
 
-Place the white logo at approximately **x = 55, y = 260**, using a **45 mm wide** decal with its original aspect ratio. This leaves the buttons, display, and field clear. Use a small **ORANJE ZWART** wordmark on the front wall if desired; do not add decoration over field markings or reset instructions.
+Place the white logo at approximately **x = 55, y = 280**, using a **45 mm wide** decal with its original aspect ratio. This leaves the buttons, display, and field clear. Use a small **ORANJE ZWART** wordmark on the front wall if desired; do not add decoration over field markings or reset instructions.
 
 Logo assets downloaded from the official club website:
 
@@ -55,16 +55,16 @@ The OLED remains monochrome. Logos are supplied for the case and documentation, 
 
 Use the standard indoor, two-zone korfball field as the reference: **40 × 20 m**, divided into two 20 × 20 m zones. Each basket is centred between the sidelines, one-sixth of the field length from its end line. The top of the real basket is 3.5 m above the floor.
 
-At **1:100 scale**:
+The confirmed overall case footprint is **600 × 300 mm**, including the controls. A **500 × 250 mm** playing surface fits at **1:80 scale**, preserving the real field's 2:1 proportions while leaving a front control strip:
 
 | Feature | Model dimension |
 | --- | --- |
-| Playing surface | 400 × 200 mm |
-| Each zone | 200 × 200 mm |
-| Centre line | Across the width, 200 mm from either end |
-| Basket position | 66.7 mm from its end line; 100 mm from either sideline |
-| Basket top height | 35 mm above the playing surface |
-| Line width | Approximately 0.5 mm; enlarge slightly if needed for fabrication |
+| Playing surface | 500 × 250 mm |
+| Each zone | 250 × 250 mm |
+| Centre line | Across the width, 250 mm from either end |
+| Basket position | 83.3 mm from its end line; 125 mm from either sideline |
+| Basket top height | 43.75 mm above the playing surface, including the basket |
+| Line width | Approximately 0.6 mm; enlarge slightly if needed for fabrication |
 
 Start with the perimeter, centre line, and two baskets. This is a recognisable representation, not a competition-certified miniature; specialist penalty/free-pass markings and players can be added later.
 
@@ -72,34 +72,51 @@ Start with the perimeter, centre line, and two baskets. This is a recognisable r
 
 ### Enclosure / case
 
-Proposed outside dimensions: **440 × 300 × 40 mm**, excluding baskets and button caps. The field occupies the rear portion; an 80 mm front strip contains the controls. A shallow base beneath the whole surface hides wiring and electronics.
+Confirmed outside case dimensions: **600 × 300 × 40 mm** (**60 × 30 × 4 cm**). The buttons and display sit within this footprint; baskets, button caps, and feet may project above or below the case. The field occupies the rear portion; a **40 mm front strip** contains the controls. A shallow base beneath the whole surface hides wiring and electronics.
 
-All following coordinates are in millimetres, measured from the **rear-left corner**, looking down on the model; x runs along the 440 mm length, y towards the front controls:
+All following coordinates are in millimetres, measured from the **rear-left corner**, looking down on the model; x runs along the 600 mm length, y towards the front controls:
 
 | Feature | Position |
 | --- | --- |
-| Field boundary | x = 20–420, y = 20–220 |
-| Centre line | x = 220, y = 20–220 |
-| Left basket centre | x = 86.7, y = 120 |
-| Right basket centre | x = 353.3, y = 120 |
-| Team A button centre | x = 120, y = 260 |
-| OLED window centre | x = 220, y = 260 |
-| Team B button centre | x = 320, y = 260 |
+| Field boundary | x = 50–550, y = 10–260 |
+| Centre line | x = 300, y = 10–260 |
+| Left basket centre | x = 133.3, y = 135 |
+| Right basket centre | x = 466.7, y = 135 |
+| Front control strip | x = 0–600, y = 260–300 |
+| Team A button centre | x = 170, y = 280 |
+| OLED window centre | x = 300, y = 280 |
+| Team B button centre | x = 430, y = 280 |
+| Club logo centre | x = 55, y = 280 |
 | USB access | Side wall adjacent to the ESP32 USB connector |
 
-Use an orange button for A and a black button for B, with contrasting lettering. Label them **A +1** and **B +1**, with **Hold both 1 s to reset** between them. A and B are scoring identities, not permanently assigned attacking zones: real teams change zones during a match.
+Use an orange button for A and a black button for B, with contrasting lettering. Label the caps **A +1** and **B +1**, with **Hold both 1 s to reset** on the front wall below the display. Keep button bezels within approximately 30 mm diameter so they clear the field and case edge in the 40 mm strip. A and B are scoring identities, not permanently assigned attacking zones: real teams change zones during a match.
+
+#### First case build: sheet-material cut list
+
+For a simple **3 mm sheet-material enclosure**, use a top and bottom covering four butt-jointed walls. The walls sit between the top and bottom, giving a finished 40 mm case height:
+
+| Qty | Part | Nominal cut size |
+| --- | --- | --- |
+| 1 | Top / playing-surface panel | 600 × 300 × 3 mm |
+| 1 | Removable bottom panel | 600 × 300 × 3 mm |
+| 2 | Long walls, front and rear | 600 × 34 × 3 mm |
+| 2 | End walls, between the long walls | 294 × 34 × 3 mm |
+
+The nominal clear interior is **594 × 294 × 34 mm** before mounting blocks and supports. Measure the actual sheet thickness `t` before cutting: wall height is `40 - 2t`, and end-wall length is `300 - 2t`. Account for cutting kerf separately.
+
+Use plywood or another suitable sheet material for this first case. Dry-fit and square the walls, attach them to the top, and use small internal corner blocks to screw on the removable bottom. A 600 mm-wide, 3 mm top can flex; add internal supports clear of the electronics and wire paths to keep the playing surface flat.
 
 Recommended construction:
 
-1. Make a 3 mm top, 2–3 mm side walls, and a removable 3 mm bottom. Target at least 30 mm clear internal height.
+1. Use the cut list above for 3 mm sheet construction. Keep at least 30 mm clear internal height after mounting supports.
 2. Put the ESP32 and OLED on insulating standoffs, secured with screws rather than loose glue. Leave access to the ESP32 BOOT/EN buttons.
 3. Drill button holes to the selected buttons' actual mounting diameter. For the proposed 0.96-inch OLED, start with an approximately 24 × 14 mm viewing window, then adjust to the measured active area. Screw its PCB to a bracket underneath.
 4. Keep the ESP32 antenna at an outer plastic edge, away from metal, wiring bundles, and copper-backed field material. Follow the selected board's antenna-clearance guidance.
 5. Add cable strain relief, four rubber feet, and screw access from below. Keep cables clear of the basket mounting points.
 
-A 440 mm top exceeds many hobby printers' beds. Use laser-cut sheet material or split the printed shell into joined sections. PETG is a practical shell material; PLA is suitable for indoor prototypes but should not be left in a hot car. This design is not weatherproof.
+A 600 mm top exceeds many hobby printers' beds. Use cut sheet material or split a printed shell into joined sections. PETG is a practical shell material; PLA is suitable for indoor prototypes but should not be left in a hot car. This design is not weatherproof.
 
-**First physical milestone:** assemble the unpowered field and enclosure with temporary baskets, button blanks, and a paper display outline. Confirm access and fit before committing to electronics mounts.
+**First physical milestone:** cut and dry-fit the 600 × 300 × 40 mm case, mark the field and control centres, and check fit with the actual buttons, OLED, and ESP32. Do not cut final display/button openings or USB access until the purchased modules are measured. Use temporary baskets and a paper display outline to confirm access before fixing electronics mounts.
 
 ## 2. ESP32 components
 
