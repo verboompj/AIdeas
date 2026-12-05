@@ -2,6 +2,7 @@
 
 Daily summaries of Azure, GitHub, and Copilot news. Newest first.
 
+- [2026-12-05](2026-12-05.md)
 - [2026-12-01](2026-12-01.md)
 - [2026-06-09](2026-06-09.md)
 - [2026-06-08](2026-06-08.md)
