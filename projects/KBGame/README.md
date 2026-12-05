@@ -1,4 +1,12 @@
-# KBGame: tabletop korfball field and Wi-Fi scoreboard
+# KBGame: Oranje Zwart korfball field and Wi-Fi scoreboard
+
+![ZKV Oranje Zwart Zwolle logo](assets/oranje-zwart-logo.jpg)
+
+## Browser preview
+
+Open [preview.html](preview.html) in a browser for an offline, interactive simulation with editable team names, scoring/correction controls, reset confirmation, and the two-button hold gesture. The logo is embedded in the file.
+
+This is a proposed custom UI, not the built-in ESPHome page and not a connection to an ESP32. Scores reset on reload; names are saved in browser storage when available. Use keyboard **A** and **B**, or two fingers on the simulated buttons, to try the one-second reset.
 
 ## Build concept
 
@@ -14,6 +22,33 @@ A miniature korfball field with two baskets, a small scoreboard display, and two
 | Power on | Start at 0–0; restore saved team names |
 
 This is a **build specification and reference configuration**, not a fabricated enclosure or hardware-tested firmware. Dimensions assume a classic ESP32 DevKit and a four-pin OLED; measure the purchased modules before making their mounting holes.
+
+### Light club branding
+
+Club: **ZKV Oranje Zwart, Zwolle** — [official website](https://oranje-zwart.nl/).
+
+| Element | Treatment |
+| --- | --- |
+| Enclosure and front control strip | Matte black, with a narrow orange rim or stripe |
+| Team A button | Orange cap, black **A +1** lettering |
+| Team B button | Black cap, white **B +1** lettering |
+| Control-strip logo | White club logo on the black background |
+| Field | Keep green playing surface, white lines, and yellow baskets |
+| Web interface title | **Oranje Zwart KBGame**; retain the built-in offline ESPHome layout |
+| Default Team A name | **Oranje Zwart**; still editable through the web page |
+
+Suggested fabrication colours are orange **`#FF7900`**, near-black **`#111111`**, and white **`#FFFFFF`**. These are project colour choices, not verified official club colour specifications. Keep the club's monochrome logo unchanged rather than recolouring it.
+
+Place the white logo at approximately **x = 55, y = 260**, using a **45 mm wide** decal with its original aspect ratio. This leaves the buttons, display, and field clear. Use a small **ORANJE ZWART** wordmark on the front wall if desired; do not add decoration over field markings or reset instructions.
+
+Logo assets downloaded from the official club website:
+
+- [Black logo on white, JPEG, 300 × 300 px](assets/oranje-zwart-logo.jpg) — [original source](https://oranje-zwart.nl/wp-content/uploads/2022/11/OZ-Logo-1.jpg).
+- [White logo with transparency, PNG, 175 × 88 px](assets/oranje-zwart-logo-white.png) — [original source](https://oranje-zwart.nl/wp-content/uploads/elementor/thumbs/Logo-OZ-wit-pzgkzduq8w40pbouro88bvuu9ipcarnokm5finpg6o.png).
+
+The supplied raster assets suit previews and small prototype decals; ask the club for a vector or higher-resolution original before final production. Logo rights remain with the club; these assets are not presented as project-owned or freely licensed. Obtain the club's permission for promotional or commercial use.
+
+The OLED remains monochrome. Logos are supplied for the case and documentation, not silently fetched from the internet during play or embedded into the standard ESPHome page. The SSID remains `KBGame-Scoreboard` and the hostname remains `kbgame.local`.
 
 ## 1. Start with the field
 
@@ -51,7 +86,7 @@ All following coordinates are in millimetres, measured from the **rear-left corn
 | Team B button centre | x = 320, y = 260 |
 | USB access | Side wall adjacent to the ESP32 USB connector |
 
-Use contrasting button colours, for example blue for A and red for B. Label them **A +1** and **B +1**, with **Hold both 1 s to reset** between them. A and B are scoring identities, not permanently assigned attacking zones: real teams change zones during a match.
+Use an orange button for A and a black button for B, with contrasting lettering. Label them **A +1** and **B +1**, with **Hold both 1 s to reset** between them. A and B are scoring identities, not permanently assigned attacking zones: real teams change zones during a match.
 
 Recommended construction:
 
@@ -108,7 +143,7 @@ Before powering: check continuity, check for a short between 3V3 and GND, and ve
 
 ## 4. ESPHome configuration
 
-The complete configuration is also available separately in [ESPHOME.md](ESPHOME.md), with a secrets template and flashing instructions.
+The complete configuration lives only in [ESPHOME.md](ESPHOME.md), with the `kbgame.yaml` block, secrets template, wiring pin map, and validation/flashing instructions.
 
 ### Firmware choices
 
@@ -120,268 +155,7 @@ The complete configuration is also available separately in [ESPHOME.md](ESPHOME.
 - Single-button points are awarded on **release**, not press. This prevents a reset gesture from first adding a point to each team.
 - Once both buttons overlap, scoring is suppressed until both are released. A reset fires once per gesture after one continuous second with both down.
 
-Copy the following reference block into `kbgame.yaml` when starting the firmware implementation. It includes the web interface; no separate HTML hosting is needed.
-
-```yaml
-esphome:
-  name: kbgame
-  friendly_name: KBGame
-
-esp32:
-  board: esp32dev
-  framework:
-    type: esp-idf
-
-logger:
-
-# No native API is needed for standalone operation.
-ota:
-  - platform: esphome
-    password: !secret ota_password
-
-wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
-  reboot_timeout: 0s
-  post_connect_roaming: false
-  ap:
-    ssid: "KBGame-Scoreboard"
-    password: !secret ap_password
-    ap_mode: always_on
-
-web_server:
-  port: 80
-  version: 3
-  local: true
-  log: false
-  ota: false
-  auth:
-    username: !secret web_username
-    password: !secret web_password
-
-preferences:
-  flash_write_interval: 10s
-
-i2c:
-  sda: GPIO21
-  scl: GPIO22
-  scan: true
-  frequency: 100kHz
-
-globals:
-  - id: score_a
-    type: int
-    restore_value: false
-    initial_value: '0'
-  - id: score_b
-    type: int
-    restore_value: false
-    initial_value: '0'
-
-text:
-  - platform: template
-    id: team_a_name
-    name: "Team A name"
-    mode: text
-    optimistic: true
-    restore_value: true
-    initial_value: "Team A"
-    min_length: 1
-    max_length: 12
-  - platform: template
-    id: team_b_name
-    name: "Team B name"
-    mode: text
-    optimistic: true
-    restore_value: true
-    initial_value: "Team B"
-    min_length: 1
-    max_length: 12
-
-sensor:
-  - platform: template
-    id: score_a_sensor
-    name: "Team A score"
-    accuracy_decimals: 0
-    update_interval: 1s
-    lambda: return id(score_a);
-  - platform: template
-    id: score_b_sensor
-    name: "Team B score"
-    accuracy_decimals: 0
-    update_interval: 1s
-    lambda: return id(score_b);
-
-script:
-  - id: change_score
-    mode: queued
-    parameters:
-      team: int
-      delta: int
-    then:
-      - lambda: |-
-          int &score = team == 0 ? id(score_a) : id(score_b);
-          score = std::max(0, std::min(99, score + delta));
-          id(score_a_sensor).publish_state(id(score_a));
-          id(score_b_sensor).publish_state(id(score_b));
-  - id: reset_match
-    then:
-      - lambda: |-
-          id(score_a) = 0;
-          id(score_b) = 0;
-          id(score_a_sensor).publish_state(0);
-          id(score_b_sensor).publish_state(0);
-
-button:
-  - platform: template
-    name: "Team A plus 1"
-    on_press:
-      - script.execute:
-          id: change_score
-          team: 0
-          delta: 1
-  - platform: template
-    name: "Team B plus 1"
-    on_press:
-      - script.execute:
-          id: change_score
-          team: 1
-          delta: 1
-  - platform: template
-    name: "Team A minus 1"
-    on_press:
-      - script.execute:
-          id: change_score
-          team: 0
-          delta: -1
-  - platform: template
-    name: "Team B minus 1"
-    on_press:
-      - script.execute:
-          id: change_score
-          team: 1
-          delta: -1
-  - platform: template
-    name: "Reset match - no undo"
-    on_press:
-      - script.execute: reset_match
-
-binary_sensor:
-  - platform: gpio
-    id: physical_a
-    internal: true
-    pin:
-      number: GPIO25
-      mode:
-        input: true
-        pullup: true
-      inverted: true
-    filters:
-      - delayed_on_off: 20ms
-  - platform: gpio
-    id: physical_b
-    internal: true
-    pin:
-      number: GPIO26
-      mode:
-        input: true
-        pullup: true
-      inverted: true
-    filters:
-      - delayed_on_off: 20ms
-
-interval:
-  - interval: 20ms
-    then:
-      - lambda: |-
-          if (!id(physical_a).has_state() || !id(physical_b).has_state())
-            return;
-          static bool previous_a = false;
-          static bool previous_b = false;
-          static bool chord = false;
-          static bool timing = false;
-          static bool reset_done = false;
-          static uint32_t both_since = 0;
-          const bool a = id(physical_a).state;
-          const bool b = id(physical_b).state;
-          const uint32_t now = millis();
-
-          if (a && b) {
-            chord = true;
-            if (!timing) {
-              timing = true;
-              both_since = now;
-            }
-            if (!reset_done && uint32_t(now - both_since) >= 1000) {
-              id(reset_match).execute();
-              reset_done = true;
-            }
-          } else {
-            timing = false;
-          }
-
-          if (!chord) {
-            if (previous_a && !a)
-              id(change_score).execute(0, 1);
-            if (previous_b && !b)
-              id(change_score).execute(1, 1);
-          }
-          if (!a && !b) {
-            chord = false;
-            reset_done = false;
-          }
-          previous_a = a;
-          previous_b = b;
-
-font:
-  - file: "gfonts://Roboto"
-    id: font_small
-    size: 8
-  - file: "gfonts://Roboto"
-    id: font_score
-    size: 20
-
-display:
-  - platform: ssd1306_i2c
-    model: "SSD1306 128x64"
-    address: 0x3C
-    update_interval: 250ms
-    lambda: |-
-      it.print(0, 4, id(font_small), id(team_a_name).state.c_str());
-      it.printf(127, 0, id(font_score), TextAlign::TOP_RIGHT,
-                "%02d", id(score_a));
-      it.print(0, 26, id(font_small), id(team_b_name).state.c_str());
-      it.printf(127, 22, id(font_score), TextAlign::TOP_RIGHT,
-                "%02d", id(score_b));
-      it.print(0, 48, id(font_small), "Hold both 1s: reset");
-```
-
-Create a local `secrets.yaml` with these keys. **Replace every placeholder before flashing; do not commit the populated secrets file.**
-
-```yaml
-wifi_ssid: "REPLACE_WITH_HOME_SSID"
-wifi_password: "REPLACE_WITH_HOME_WIFI_PASSWORD"
-ap_password: "REPLACE_WITH_UNIQUE_AP_PASSWORD"
-web_username: "scorekeeper"
-web_password: "REPLACE_WITH_UNIQUE_WEB_PASSWORD"
-ota_password: "REPLACE_WITH_UNIQUE_OTA_PASSWORD"
-```
-
-Use a unique AP password of 8–63 characters. AP and web authentication are separate: joining the Wi-Fi does not automatically grant control of the scoreboard.
-
-The reference uses short team names and the font's default character set. Start with ASCII names; accented/non-Latin names require appropriate font glyphs and a display-fit check. Web controls remain labelled A/B even after renaming so physical button identities do not become ambiguous.
-
-**Initial setup requires a computer and internet** to obtain ESPHome, build dependencies, the Google font, and embedded web assets. Those assets are compiled into the firmware; the device and phone do not need internet during a match. For reproducible/offline builds, retain a local font and dependency/assets cache. If a Home Assistant API is added later, set its `reboot_timeout: 0s` as well to avoid standalone-operation reboots.
-
-Using an installed ESPHome CLI:
-
-```sh
-esphome config kbgame.yaml
-esphome compile kbgame.yaml
-esphome run kbgame.yaml
-```
-
-Use USB for the first flash; identify the correct serial port when prompted. Retain the successful configuration and ESPHome version before trying OTA updates. Firmware compilation and on-device verification remain implementation milestones; this reference has not been validated against an installed ESPHome release or a physical board.
+Follow [ESPHOME.md](ESPHOME.md#validate-build-and-flash) for the first USB flash. The firmware and embedded web assets need internet to build, but not during play. Compilation and on-device verification remain hardware implementation milestones.
 
 ## 5. Website hosted on the ESP32
 

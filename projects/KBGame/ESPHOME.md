@@ -1,4 +1,4 @@
-# KBGame ESPHome configuration
+# Oranje Zwart KBGame ESPHome configuration
 
 Copy the first YAML block to `kbgame.yaml` and the second to `secrets.yaml`, in the same directory. Replace the secret placeholders before flashing. This Markdown file itself is not an ESPHome input file.
 
@@ -14,12 +14,14 @@ Copy the first YAML block to `kbgame.yaml` and the second to `secrets.yaml`, in 
 
 The device always broadcasts **KBGame-Scoreboard**, while also connecting to home Wi-Fi when available. Use an ESPHome release supporting `wifi.ap.ap_mode: always_on`.
 
+The web interface title is **Oranje Zwart KBGame** and Team A defaults to **Oranje Zwart**. Saved team names are preserved after reflashing. See the [build guide's club branding](README.md#light-club-branding) for orange/black case colours and the official logo assets. The standard web layout and monochrome OLED are unchanged.
+
 ## `kbgame.yaml`
 
 ```yaml
 esphome:
   name: kbgame
-  friendly_name: KBGame
+  friendly_name: Oranje Zwart KBGame
 
 esp32:
   board: esp32dev
@@ -79,7 +81,7 @@ text:
     mode: text
     optimistic: true
     restore_value: true
-    initial_value: "Team A"
+    initial_value: "Oranje Zwart"
     min_length: 1
     max_length: 12
   - platform: template
