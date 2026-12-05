@@ -14,7 +14,7 @@ Copy the first YAML block to `kbgame.yaml` and the second to `secrets.yaml`, in 
 
 The device always broadcasts **KBGame-Scoreboard**, while also connecting to home Wi-Fi when available. Use an ESPHome release supporting `wifi.ap.ap_mode: always_on`.
 
-The web interface title is **Oranje Zwart KBGame** and Team A defaults to **Oranje Zwart**. Saved team names are preserved after reflashing. See the [build guide's club branding](README.md#light-club-branding) for orange/black case colours and the official logo assets. The standard web layout and monochrome OLED are unchanged.
+The web interface title is **Oranje Zwart KBGame** and Team A defaults to **Oranje Zwart**. Saved team names are preserved after reflashing. See the [build guide's club branding](README.md#light-club-branding) for orange/black case colours and the official logo assets. The standard web layout remains the built-in ESPHome interface. The SSD1306 OLED is monochrome: names and scores cannot have different colours, so small names and large scores distinguish them instead.
 
 ## `kbgame.yaml`
 
@@ -59,6 +59,7 @@ preferences:
   flash_write_interval: 10s
 
 i2c:
+  id: oled_bus
   sda: GPIO21
   scl: GPIO22
   scan: true
@@ -83,7 +84,7 @@ text:
     restore_value: true
     initial_value: "Oranje Zwart"
     min_length: 1
-    max_length: 12
+    max_length: 32
   - platform: template
     id: team_b_name
     name: "Team B name"
@@ -92,7 +93,7 @@ text:
     restore_value: true
     initial_value: "Team B"
     min_length: 1
-    max_length: 12
+    max_length: 32
 
 sensor:
   - platform: template
@@ -239,16 +240,45 @@ font:
 
 display:
   - platform: ssd1306_i2c
+    i2c_id: oled_bus
     model: "SSD1306 128x64"
     address: 0x3C
     update_interval: 250ms
     lambda: |-
-      it.print(0, 4, id(font_small), id(team_a_name).state.c_str());
-      it.printf(127, 0, id(font_score), TextAlign::TOP_RIGHT,
-                "%02d", id(score_a));
-      it.print(0, 26, id(font_small), id(team_b_name).state.c_str());
-      it.printf(127, 22, id(font_score), TextAlign::TOP_RIGHT,
-                "%02d", id(score_b));
+      static std::string previous_names[2];
+      static uint32_t scroll_started[2] = {0, 0};
+      const uint32_t now = millis();
+      int x1, y1, score_width, score_height;
+      it.get_text_bounds(0, 0, "99", id(font_score), TextAlign::TOP_LEFT,
+                         &x1, &y1, &score_width, &score_height);
+      const int name_right = std::max(1, 127 - score_width - 6);
+
+      auto draw_team = [&](int row, const std::string &name, int score) {
+        const std::string text = name.empty() ? (row == 0 ? "Team A" : "Team B") : name;
+        if (text != previous_names[row]) {
+          previous_names[row] = text;
+          scroll_started[row] = now;
+        }
+        int name_x, name_y, name_width, name_height;
+        it.get_text_bounds(0, 0, text.c_str(), id(font_small), TextAlign::TOP_LEFT,
+                           &name_x, &name_y, &name_width, &name_height);
+        int offset = 0;
+        if (name_width > name_right) {
+          const int overflow = name_width - name_right;
+          const uint32_t travel_ms = uint32_t(overflow) * 125;
+          const uint32_t phase = uint32_t(now - scroll_started[row]) % (2000 + travel_ms);
+          if (phase > 1000)
+            offset = std::min(overflow, int((phase - 1000) / 125));
+        }
+        const int row_y = row * 22;
+        it.start_clipping(0, row_y, name_right, row_y + 22);
+        it.print(-offset, row_y + 4, id(font_small), text.c_str());
+        it.end_clipping();
+        it.printf(127, row_y, id(font_score), TextAlign::TOP_RIGHT, "%02d", score);
+      };
+
+      draw_team(0, id(team_a_name).state, id(score_a));
+      draw_team(1, id(team_b_name).state, id(score_b));
       it.print(0, 48, id(font_small), "Hold both 1s: reset");
 ```
 
@@ -277,7 +307,7 @@ esphome run kbgame.yaml
 
 Use USB for the first flash. Initial builds need internet for dependencies, the Google font, and embedded web assets. After flashing, scoring and the web page work without internet.
 
-This is the reference configuration from the [build guide](README.md). Its button state machine passed six host-simulated cases; full ESPHome validation, compilation, and physical-board testing have not been performed.
+This is the reference configuration from the [build guide](README.md). Its button state machine and OLED scrolling renderer each passed six host-simulated cases; full ESPHome validation, compilation, and physical-board testing have not been performed.
 
 ## Operation
 
@@ -291,9 +321,11 @@ This is the reference configuration from the [build guide](README.md). Its butto
 | Short combined press | No reset and no points |
 | Web controls | Scores, plus/minus buttons, editable team names, immediate reset without undo |
 | Score range | 0-99; corrections cannot go below zero |
+| OLED layout | Each team name on the left, with its fixed two-digit score on the right |
+| Long OLED names | Scroll left only when the measured text exceeds the name column; pause one second at each end and repeat |
 | Power cycle | Scores return to zero; saved team names restore |
 
-Allow at least 10 seconds after editing names before disconnecting power. Names are limited to 12 characters; start with ASCII for the default display font.
+Allow at least 10 seconds after editing names before disconnecting power. Names are limited to 32 characters; start with ASCII for the default display font. Short names remain stationary. Each row scrolls independently at approximately eight pixels per second, restarting at the beginning when its team name changes. Names are clipped to their column so they cannot overlap the scores.
 
 The device AP provides no internet access, including when the home connection is active. Its radio follows the home router's channel, so AP clients may briefly reconnect during channel changes. Home and device-AP subnets must not overlap; change the AP subnet if the home LAN already uses `192.168.4.0/24`.
 

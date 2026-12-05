@@ -36,6 +36,7 @@ Club: **ZKV Oranje Zwart, Zwolle** — [official website](https://oranje-zwart.n
 | Field | Keep green playing surface, white lines, and yellow baskets |
 | Web interface title | **Oranje Zwart KBGame**; retain the built-in offline ESPHome layout |
 | Default Team A name | **Oranje Zwart**; still editable through the web page |
+| Browser name / score colours | Neutral team names, deep-orange scores |
 
 Suggested fabrication colours are deep orange **`#C44E00`**, near-black **`#111111`**, and white **`#FFFFFF`**. The browser preview uses the same deep-orange accent, without pink or yellow accents. These are project colour choices, not verified official club colour specifications. Keep the club's monochrome logo unchanged rather than recolouring it.
 
@@ -151,6 +152,7 @@ The complete configuration lives only in [ESPHOME.md](ESPHOME.md), with the `kbg
 - No Home Assistant, MQTT broker, cloud service, or internet connection required during play.
 - Device name: `kbgame`; always-on SSID: `KBGame-Scoreboard`, with simultaneous home Wi-Fi connectivity when available.
 - Scores bounded to 0–99, allowing a readable two-digit display. Web minus buttons correct accidental points.
+- Team names support up to 32 characters. On the OLED, short names stay still and longer names scroll within their own column; both scores remain fixed and visible.
 - Scores remain in RAM and intentionally reset after power loss/reboot. Team names persist in flash; allow at least 10 seconds after editing before removing power.
 - Single-button points are awarded on **release**, not press. This prevents a reset gesture from first adding a point to each team.
 - Once both buttons overlap, scoring is suppressed until both are released. A reset fires once per gesture after one continuous second with both down.
@@ -214,7 +216,7 @@ No internet-loss detection is necessary. Routing internet traffic through the de
 3. **Firmware:** validate and compile the reference using the selected ESPHome release, then flash over USB. Resolve board/driver differences before enclosure assembly.
 4. **Scoring:** test A/B separately, long single presses, brief combined presses, and one-second reset. Ensure release after reset never awards points.
 5. **Web control:** compare browser and OLED after physical and web actions. Test both corrections at zero and increments at 99; ensure values stay within 0–99.
-6. **Names:** edit both, wait at least 10 s, power-cycle, and confirm names restore while scores return to zero. Confirm maximum-length names fit and supported characters render.
+6. **Names:** edit both, wait at least 10 s, power-cycle, and confirm names restore while scores return to zero. Confirm short names stay still, long names scroll without covering either score, and supported characters render. Rename a scrolling team and verify its animation starts again from the beginning.
 7. **Simultaneous mode:** with home Wi-Fi connected, confirm `KBGame-Scoreboard` is still visible. Use one client on the home LAN and another on the device AP; confirm both see the same scores and can control them. Disconnect the router's WAN while leaving Wi-Fi on; confirm local scoring still works.
 8. **AP-only operation:** make home Wi-Fi unreachable, confirm the device SSID remains available, and use `192.168.4.1`. Reboot away from home and confirm the AP starts without waiting for a fallback timeout. Load the page with mobile data disabled to prove no online assets are required.
 9. **Reset edge cases:** hold both for several seconds; reset should fire once. Release one and keep the other held; no point should appear. Release and press one again; normal scoring resumes. Interrupt a combined hold before one second, then re-hold both; only a new continuous one-second hold may reset.

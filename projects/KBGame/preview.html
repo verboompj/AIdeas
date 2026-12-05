@@ -89,7 +89,7 @@
     .team { border-top: 4px solid var(--cp-warning); text-align: center; padding: 16px; background: var(--cp-surface-soft); border-radius: 10px; min-width: 0; }
     .team.b { border-top-color: var(--cp-club-ink); }
     .team-name { overflow-wrap: anywhere; margin: 4px 0; font-size: 20px; font-weight: 600; min-height: 30px; }
-    .score { font-size: clamp(56px, 12vw, 88px); line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .score { font-size: clamp(56px, 12vw, 88px); line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--cp-accent); background: var(--cp-surface); border-radius: 10px; }
     .actions { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
     button, input { font: inherit; border: 1px solid var(--cp-border); border-radius: 10px; }
     button { cursor: pointer; min-height: 44px; padding: 10px 16px; background: var(--cp-surface); color: var(--cp-text); font-weight: 600; }
@@ -176,10 +176,10 @@
       <h2 id="names-heading">Team names</h2>
       <form id="names-form">
         <div class="fields">
-          <label for="name-a">Team A <input id="name-a" required maxlength="12" value="Oranje Zwart" autocomplete="off"></label>
-          <label for="name-b">Team B <input id="name-b" required maxlength="12" value="Team B" autocomplete="off"></label>
+          <label for="name-a">Team A <input id="name-a" required maxlength="32" value="Oranje Zwart" autocomplete="off"></label>
+          <label for="name-b">Team B <input id="name-b" required maxlength="32" value="Team B" autocomplete="off"></label>
         </div>
-        <p class="muted">Up to 12 characters. Use simple letters for the small physical OLED.</p>
+        <p class="muted">Up to 32 characters. Long names scroll on the physical OLED; this browser preview wraps them.</p>
         <button class="primary" type="submit">Save names</button>
       </form>
     </section>
@@ -212,7 +212,7 @@
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey));
       if (Array.isArray(saved) && saved.length === 2 &&
-          saved.every(name => typeof name === "string" && name.trim().length > 0 && name.length <= 12)) {
+          saved.every(name => typeof name === "string" && name.trim().length > 0 && name.length <= 32)) {
         names = saved;
       }
     } catch {}
