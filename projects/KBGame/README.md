@@ -37,7 +37,7 @@ Club: **ZKV Oranje Zwart, Zwolle** — [official website](https://oranje-zwart.n
 | Web interface title | **Oranje Zwart KBGame**; retain the built-in offline ESPHome layout |
 | Default Team A name | **Oranje Zwart**; still editable through the web page |
 
-Suggested fabrication colours are orange **`#FF7900`**, near-black **`#111111`**, and white **`#FFFFFF`**. These are project colour choices, not verified official club colour specifications. Keep the club's monochrome logo unchanged rather than recolouring it.
+Suggested fabrication colours are deep orange **`#C44E00`**, near-black **`#111111`**, and white **`#FFFFFF`**. The browser preview uses the same deep-orange accent, without pink or yellow accents. These are project colour choices, not verified official club colour specifications. Keep the club's monochrome logo unchanged rather than recolouring it.
 
 Place the white logo at approximately **x = 55, y = 260**, using a **45 mm wide** decal with its original aspect ratio. This leaves the buttons, display, and field clear. Use a small **ORANJE ZWART** wordmark on the front wall if desired; do not add decoration over field markings or reset instructions.
 
