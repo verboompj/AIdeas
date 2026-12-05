@@ -102,13 +102,6 @@
     button.black { background: var(--cp-club-ink); color: var(--cp-club-onblack); border-color: var(--cp-club-ink); }
     button:focus-visible, input:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 3px; }
     .toolbar { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: 16px; }
-    .pitch { height: 160px; position: relative; border: 2px solid var(--cp-border-strong); border-radius: 2px; margin: 16px 0; background: var(--cp-surface-soft); }
-    .pitch::before { content: ""; position: absolute; inset: 0 auto 0 50%; border-left: 2px solid var(--cp-border-strong); }
-    .basket { position: absolute; top: calc(50% - 12px); width: 24px; height: 24px; border: 4px solid var(--cp-warning); border-radius: 50%; }
-    .basket.a { left: calc(16.667% - 12px); }
-    .basket.b { left: calc(83.333% - 12px); }
-    .pitch-label { position: absolute; top: 12px; left: 8px; right: 52%; font-size: 12px; color: var(--cp-text-muted); }
-    .pitch-label.right { left: 52%; right: 8px; text-align: right; }
     form .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     label { display: block; font-size: 14px; }
     input { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 12px; color: var(--cp-text); background: var(--cp-bg-elevated); }
@@ -177,11 +170,6 @@
         <span class="muted">First version · scores 0–99</span>
         <button type="button" id="open-reset">Reset match</button>
       </div>
-      <div class="pitch" role="img" aria-label="Two-zone korfball field with baskets one-sixth of the field length from each end">
-        <span class="pitch-label">Zone 1</span><span class="pitch-label right">Zone 2</span>
-        <span class="basket a"></span><span class="basket b"></span>
-      </div>
-      <p class="muted">Field representation · attacking zones can change during a match.</p>
       <p id="announcement" role="status" aria-live="polite"></p>
     </section>
     <section class="panel" aria-labelledby="names-heading">
