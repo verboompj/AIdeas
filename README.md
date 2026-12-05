@@ -2,6 +2,10 @@
 
 A structured repository for capturing, refining, and promoting ideas into actionable work.
 
+## Morning digest
+
+[Read the daily Azure, GitHub, and Copilot digests](digests/README.md). The archive and new issues are Markdown files rendered directly on GitHub.
+
 ## Workflow
 
 ```
