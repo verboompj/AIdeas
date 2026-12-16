@@ -451,6 +451,16 @@
       const text = evidence === null || evidence === undefined || evidence === ""
         ? "Not reported" : typeof evidence === "string" ? evidence : JSON.stringify(evidence);
       item.append(node("p", "check-evidence", `Evidence: ${text}`));
+      const documentation = check.documentation;
+      if (typeof documentation?.url === "string" && documentation.url.startsWith("https://learn.microsoft.com/")) {
+        const source = node("p", "documentation-source");
+        const link = node("a", "", "Microsoft Learn source");
+        link.href = documentation.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        source.append(link, node("span", "", ` · Rule reviewed ${documentation.reviewedAt || "date not reported"}`));
+        item.append(source);
+      }
       checks.append(item);
     }
     return checks;
@@ -470,6 +480,9 @@
     const badge = node("span", `service-state ${kind}`, label);
     summary.setAttribute("aria-label", `${region || "Target region"}: ${label}. Show evidence for ${service.service}.`);
     summary.append(badge);
+    if (checked?.checks?.some((check) => check.basis === "documentation")) {
+      summary.append(node("small", "evidence-basis", "CLI + Microsoft docs"));
+    }
     details.append(summary);
     if (checked?.checks?.length) details.append(catalogueChecks(checked));
     else details.append(node("p", "hint", result
@@ -555,7 +568,7 @@
       title.append(node("span", "region-role", result.region === state.run?.region ? "Target region" : "Chosen alternative"), node("h3", "", result.region));
       heading.append(title, statusBadge(result.status));
       card.append(heading, node("p", "region-summary", result.summary || "No summary was returned."));
-      if (kind === "passed") card.append(node("p", "result-disclaimer", "Queried availability catalogues support the checked attributes. This is not deployment readiness or a live capacity guarantee."));
+      if (kind === "passed") card.append(node("p", "result-disclaimer", "Live catalogues and, where labeled, Microsoft documentation support the checked regional attributes. This is not deployment readiness or a live capacity guarantee."));
       const coverage = node("dl", "coverage");
       for (const [label, value] of [
         ["Catalogue", result.coverage?.catalogue || "Not reported"],

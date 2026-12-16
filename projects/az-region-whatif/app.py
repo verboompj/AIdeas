@@ -29,7 +29,7 @@ MAX_FILES = 500
 SOURCE_EXTENSIONS = {".bicep", ".bicepparam", ".json"}
 IGNORED_DIRS = {".git", ".local", ".terraform", "node_modules", ".venv", "venv"}
 CAPACITY_NOTE = "Live allocation capacity is not exposed or guaranteed by these catalog checks."
-CATALOGUE_NOTE = "Regional service metadata; Compute sizes and Storage SKUs where supported. Other SKU checks remain unknown."
+CATALOGUE_NOTE = "Live regional metadata, Compute sizes and Storage SKUs; labeled Microsoft documentation rules for selected Log Analytics, Public IP and Bastion SKUs. Other SKU checks remain unknown."
 
 
 class AppError(Exception):
@@ -301,7 +301,7 @@ class Application:
                 result = {
                     "region": region, "status": status,
                     "summary": {
-                        "passed": "The queried catalogs list the checked services, SKUs and sizes in this region.",
+                        "passed": "Live catalogs and, where labeled, documented SKU rules support the checked regional attributes.",
                         "blocked": "A requested service, SKU or size is not listed or is restricted in this region.",
                         "unknown": "Some service/SKU/size availability could not be established; see the individual checks.",
                     }[status],

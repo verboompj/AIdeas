@@ -3,6 +3,26 @@
 import re
 
 
+REGIONAL_SKU_RULES = {
+    "microsoft.operationalinsights/workspaces": {
+        "skus": {"pergb2018"},
+        "url": "https://learn.microsoft.com/en-us/azure/azure-monitor/logs/quick-create-workspace",
+        "rule": "PerGB2018 is the default pay-as-you-go tier for new workspaces in supported regions.",
+    },
+    "microsoft.network/publicipaddresses": {
+        "skus": {"standard"},
+        "url": "https://learn.microsoft.com/en-us/azure/virtual-network/ip-services/public-ip-addresses",
+        "rule": "Standard public IPs support regional deployment, with or without availability zones.",
+    },
+    "microsoft.network/bastionhosts": {
+        "skus": {"basic", "standard", "premium"},
+        "url": "https://learn.microsoft.com/en-us/azure/bastion/bastion-sku-comparison#regional-availability",
+        "rule": "Basic, Standard and Premium are available wherever Azure Bastion is supported.",
+    },
+}
+DOCUMENTATION_REVIEWED = "2026-12-16"
+
+
 def normalized(value):
     return re.sub(r"[^a-z0-9]", "", str(value).lower())
 
@@ -83,7 +103,43 @@ class Catalogue:
             return self.check("size", "unknown", f"{size} is listed but has zone restrictions; placement within the region is not established.", evidence)
         return self.check("size", "passed", f"{size} is listed without reported regional/subscription restrictions.", evidence)
 
-    def sku(self, service, sku, region):
+    def documented_sku(self, service, sku, region, tier):
+        rule = REGIONAL_SKU_RULES[service.lower()]
+        documentation = {"url": rule["url"], "reviewedAt": DOCUMENTATION_REVIEWED}
+        evidence = f"Microsoft regional SKU rule reviewed {DOCUMENTATION_REVIEWED}: {rule['url']}"
+        if sku.lower() not in rule["skus"]:
+            return {
+                **self.check("sku", "unknown", f"{sku} is not covered by the reviewed regional SKU rule; legacy, restricted or other tiers require separate evidence.", evidence),
+                "documentation": documentation,
+            }
+        if service.lower() == "microsoft.network/publicipaddresses" and tier and tier.lower() != "regional":
+            return {
+                **self.check("sku", "unknown", f"Public IP tier {tier} is not covered. Global-tier home-region and other placement requirements are not checked.", evidence),
+                "documentation": documentation,
+            }
+        account = self.query(("account-cloud",), ["account", "show"])
+        cloud = account.get("environmentName") if isinstance(account, dict) else None
+        if cloud != "AzureCloud":
+            return {
+                **self.check("sku", "unknown", "These documentation rules cover Azure public cloud only; the selected subscription cloud is different or unverified.", evidence),
+                "documentation": documentation,
+            }
+        regional = self.service(service, region)
+        if regional["status"] == "passed":
+            message = (
+                f"{sku}: {rule['rule']} The live CLI service-region check passed for {region}. "
+                "Documentation-backed regional support, not a live SKU-eligibility response."
+            )
+        else:
+            message = f"The documented SKU rule cannot establish support in {region}: {regional['message']}"
+        return {
+            **self.check("sku", regional["status"], message, f"{regional['evidence']}; {evidence}"),
+            "basis": "documentation", "documentation": documentation,
+        }
+
+    def sku(self, service, sku, region, tier=None):
+        if service.lower() in REGIONAL_SKU_RULES:
+            return self.documented_sku(service, sku, region, tier)
         if service.lower() != "microsoft.storage/storageaccounts":
             return self.check("sku", "unknown", f"No SKU-specific availability adapter for {service}; service availability alone does not verify {sku}.", "Not checked")
         evidence = (
@@ -123,7 +179,7 @@ class Catalogue:
                 checks.append(self.check("size", "unknown", "Size-specific catalog is not supported for this service.", "Not checked"))
         if item["sku"]:
             try:
-                checks.append(self.sku(item["service"], item["sku"], region))
+                checks.append(self.sku(item["service"], item["sku"], region, item.get("skuTier")))
             except self.cli_error as exc:
                 checks.append(self.check("sku", "unknown", str(exc), "Azure catalog request failed"))
         unresolved = [

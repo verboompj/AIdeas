@@ -75,6 +75,10 @@ region only; alternative regions have separate columns. Discovery alone never
 produces a green result. Changing source, parameters, subscription or regions
 resets dashboard statuses until the matching selection is checked.
 Expanded status cells show the Azure CLI query and catalogue evidence used.
+**CLI + Microsoft docs** explicitly labels a live service-region check combined
+with a reviewed Microsoft regional SKU rule, rather than a live SKU-eligibility
+API response. These documentation-backed checks may be green; they do not prove
+subscription-specific SKU eligibility, deployment permission or capacity.
 
 Region column headings identify the **region actually checked**. The template's
 original location is available under **Source location**, not presented as the
@@ -94,12 +98,22 @@ template. Files on disk are never changed.
 | Service region | `az provider show --namespace ... --subscription ...`, resource-type locations | Empty metadata is unknown. A globally listed service is allowed. |
 | Compute size | `az vm list-skus --location ... --size ... --resource-type virtualMachines --all --subscription ...` | Exact name match, subscription/location restrictions. Zone restrictions remain unknown. Also checks VM sizes declared for AKS pools; not AKS-specific eligibility. |
 | Storage SKU | Subscription-specific `Microsoft.Storage/skus` REST API | Matches storage-account SKU and region. Unresolved restrictions or incomplete responses remain unknown. |
-| Other service SKUs | Extracted and shown | No SKU-specific adapter yet; explicitly unknown rather than verified by service presence. |
+| Log Analytics `PerGB2018` | Live service-region metadata + [Microsoft's workspace creation guidance](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/quick-create-workspace) | Documented default pay-as-you-go tier. Legacy/other tiers remain unknown. |
+| Public IP `Standard`, Regional tier | Live service-region metadata + [Microsoft's Public IP SKU guidance](https://learn.microsoft.com/en-us/azure/virtual-network/ip-services/public-ip-addresses) | Standard regional support only, not Global-tier home regions, StandardV2 or zone placement. |
+| Bastion `Basic` / `Standard` / `Premium` | Live service-region metadata + [Microsoft's regional SKU support rule](https://learn.microsoft.com/en-us/azure/bastion/bastion-sku-comparison#regional-availability) | These tiers are documented as available wherever Bastion is supported. Developer remains unknown. |
+| Other service SKUs | Extracted and shown | No supported live catalogue or documented rule yet; explicitly unknown. |
 
 Azure locations are also fetched using an explicit-subscription ARM REST request.
 Catalogue responses and failures are cached within a comparison job.
+Documentation rules apply only when `az account show --subscription ...`
+confirms Azure public cloud (`AzureCloud`) and the live service-region check
+passes. They cannot turn missing metadata, denied reads or an unavailable
+service green. These are bundled rules **reviewed 2026-12-16**, with clickable
+citations and a review date in each result; documentation is not fetched at
+runtime. Update the rules when Microsoft changes its guidance.
 
-- **Passed:** queried catalogues support the attributes that were checked.
+- **Passed:** live catalogues and, where explicitly labeled, reviewed Microsoft
+  SKU rules support the checked regional attributes.
 - **Blocked:** a service, SKU or size is not listed, or a supported check found
   an applicable subscription/location restriction.
 - **Unknown:** a relevant expression, module expansion, catalogue or permission

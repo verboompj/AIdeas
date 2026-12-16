@@ -222,21 +222,30 @@ class FakeCli:
         self.calls = []
         self.compute = [{"name": "Standard_D2as_v5", "restrictions": []}]
         self.failure = None
+        self.provider_locations = ["East US"]
+        self.cloud = "AzureCloud"
 
     def run(self, args):
         self.calls.append(args)
         if args == ["account", "list"]:
             return [{"id": SUBSCRIPTION, "isDefault": True}]
+        if args[:2] == ["account", "show"]:
+            return {"environmentName": self.cloud}
         if args[:2] == ["provider", "show"]:
             if self.failure:
                 raise self.failure
             namespace = args[args.index("--namespace") + 1]
             types = {
-                "Microsoft.Compute": "virtualMachines",
-                "Microsoft.Storage": "storageAccounts",
-                "Microsoft.ContainerService": "managedClusters",
+                "Microsoft.Compute": ["virtualMachines"],
+                "Microsoft.Storage": ["storageAccounts"],
+                "Microsoft.ContainerService": ["managedClusters"],
+                "Microsoft.OperationalInsights": ["workspaces"],
+                "Microsoft.Network": ["publicIPAddresses", "bastionHosts"],
             }
-            return {"resourceTypes": [{"resourceType": types.get(namespace, "unknown"), "locations": ["East US"]}]}
+            return {"resourceTypes": [
+                {"resourceType": kind, "locations": self.provider_locations}
+                for kind in types.get(namespace, ["unknown"])
+            ]}
         if args[:2] == ["vm", "list-skus"]:
             return self.compute
         if args[:3] == ["rest", "--method", "get"]:
@@ -313,6 +322,75 @@ class CatalogueTests(unittest.TestCase):
     def test_zone_numbers_are_not_mistaken_for_location_names(self):
         self.cli.compute[0]["restrictions"] = [{"type": "Zone", "values": ["1", "2"]}]
         self.assertEqual(self.catalogue.assess(row(), "eastus")["status"], "unknown")
+
+    def test_documented_skus_require_live_region_support_and_show_their_basis(self):
+        for service, sku in (
+            ("Microsoft.OperationalInsights/workspaces", "PerGB2018"),
+            ("Microsoft.Network/publicIPAddresses", "Standard"),
+            ("Microsoft.Network/bastionHosts", "Standard"),
+        ):
+            with self.subTest(service=service):
+                item = row(service=service, sku=sku, size=None)
+                result = self.catalogue.assess(item, "eastus")
+                self.assertEqual(result["status"], "passed")
+                check = next(check for check in result["checks"] if check["kind"] == "sku")
+                self.assertEqual(check["basis"], "documentation")
+                self.assertTrue(check["documentation"]["url"].startswith("https://learn.microsoft.com/"))
+                self.assertTrue(check["documentation"]["reviewedAt"])
+                self.assertIn("not a live SKU-eligibility response", check["message"])
+                self.assertIn("az provider show", check["evidence"])
+                self.assertEqual(self.catalogue.assess(item, "westus")["status"], "blocked")
+        self.assertEqual(sum(args[:2] == ["account", "show"] for args in self.cli.calls), 1)
+        self.assertTrue(all(args[args.index("--subscription") + 1] == SUBSCRIPTION for args in self.cli.calls))
+
+    def test_documented_sku_does_not_override_empty_regional_metadata(self):
+        self.cli.provider_locations = []
+        result = self.catalogue.assess(row(service="Microsoft.Network/bastionHosts", sku="Standard", size=None), "eastus")
+        self.assertEqual(result["status"], "unknown")
+        self.assertTrue(all(check["status"] == "unknown" for check in result["checks"]))
+
+    def test_documented_rules_are_not_applied_to_unverified_or_sovereign_clouds(self):
+        for cloud in (None, "AzureUSGovernment"):
+            with self.subTest(cloud=cloud):
+                self.cli.cloud = cloud
+                catalogue = Catalogue(self.cli, SUBSCRIPTION, app.CliError)
+                result = catalogue.assess(row(service="Microsoft.Network/bastionHosts", sku="Standard", size=None), "eastus")
+                self.assertEqual(result["status"], "unknown")
+                self.assertIn("public cloud only", result["checks"][-1]["message"])
+        original_run = self.cli.run
+
+        def denied(args):
+            if args[:2] == ["account", "show"]:
+                raise app.CliError("Cloud read denied")
+            return original_run(args)
+
+        with patch.object(self.cli, "run", side_effect=denied):
+            result = Catalogue(self.cli, SUBSCRIPTION, app.CliError).assess(
+                row(service="Microsoft.Network/bastionHosts", sku="Standard", size=None), "eastus",
+            )
+        self.assertEqual(result["status"], "unknown")
+        self.assertIn("Cloud read denied", result["checks"][-1]["message"])
+
+    def test_documented_rules_leave_restricted_or_unsupported_variants_unknown(self):
+        for service, sku, tier in (
+            ("Microsoft.OperationalInsights/workspaces", "Free", None),
+            ("Microsoft.Network/bastionHosts", "Developer", None),
+            ("Microsoft.Network/publicIPAddresses", "StandardV2", None),
+            ("Microsoft.Network/publicIPAddresses", "Standard", "Global"),
+        ):
+            with self.subTest(service=service, sku=sku, tier=tier):
+                result = self.catalogue.assess(row(service=service, sku=sku, size=None, skuTier=tier), "eastus")
+                self.assertEqual(result["status"], "unknown")
+                self.assertEqual(result["checks"][-1]["kind"], "sku")
+                self.assertNotIn("basis", result["checks"][-1])
+
+    def test_documented_sku_rule_does_not_hide_unexpanded_source_inputs(self):
+        result = self.catalogue.assess(row(
+            service="Microsoft.Network/bastionHosts", sku="Standard", size=None,
+            notes=["External module internals/defaults are not expanded; only declared inputs are checked."],
+        ), "eastus")
+        self.assertEqual(result["status"], "unknown")
+        self.assertTrue(any(check.get("basis") == "documentation" for check in result["checks"]))
 
 
 class ApplicationTests(Fixture):
