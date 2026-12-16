@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="session-token" content="__SESSION_TOKEN__">
+  <meta name="color-scheme" content="light">
+  <title>Azure Region Preflight</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">↗</span> Azure Region Preflight</div>
+    <span class="local-badge"><span aria-hidden="true"></span> Local workspace</span>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">Before you deploy</p>
+      <h1 id="page-title">Check the region.<br>Know the constraints.</h1>
+      <p class="lede">Validate a Bicep or ARM template against a target Azure region, and compare up to two regions you choose. No resources are deployed.</p>
+      <aside class="notice"><strong>Live allocation is never guaranteed.</strong> A pass means provider checks passed, not that a deployment will succeed or capacity is reserved.</aside>
+    </section>
+
+    <div class="workspace">
+      <div class="configuration">
+        <section class="panel" aria-labelledby="account-heading">
+          <div class="section-heading"><span class="step">01</span><h2 id="account-heading">Connect to Azure</h2><span id="auth-badge" class="badge">Checking</span></div>
+          <p class="hint">Run <code>az login</code> in a terminal on this same machine, then choose <strong>Refresh connection</strong>. The app reuses your existing cached Azure CLI authentication, not the terminal or window itself. Credentials never enter this web page.</p>
+          <p class="hint">Using a custom <code>AZURE_CONFIG_DIR</code>? Start this app from the same terminal so it inherits that configuration. The app never changes your default subscription or signs out the shared CLI profile.</p>
+          <p class="hint">A cached sign-in does not guarantee a valid session or access. Azure requests can still fail if authentication has expired or is blocked.</p>
+          <p id="account-status" role="status">Checking Azure CLI and cached sign-in…</p>
+          <p id="auth-error" class="error" role="alert" hidden></p>
+          <div class="button-row">
+            <button type="button" id="refresh-status" class="quiet">Refresh connection</button>
+          </div>
+          <div class="field">
+            <label for="subscription">Target subscription</label>
+            <select id="subscription" disabled><option value="">Run az login, then refresh connection</option></select>
+          </div>
+          <p id="subscription-error" class="error" role="alert" hidden></p>
+        </section>
+
+        <section class="panel" aria-labelledby="source-heading">
+          <div class="section-heading"><span class="step">02</span><h2 id="source-heading">Choose your infrastructure</h2></div>
+          <p class="hint">Bicep and ARM JSON are supported. Terraform and <code>.bicepparam</code> files are not supported in v1. Use a JSON parameter file instead.</p>
+          <p class="hint">Bicep requires an installed CLI compiler and external modules already restored. Uploads cannot use file-loading functions, imports or module references outside the uploaded files.</p>
+          <div class="field">
+            <label for="source-path">Local repository, folder or file</label>
+            <div class="input-action"><input id="source-path" type="text" placeholder="C:\repos\my-infrastructure" autocomplete="off" spellcheck="false"><button id="inspect-path" type="button" class="secondary" disabled>Inspect path</button></div>
+            <span class="hint">A path on the computer running this app.</span>
+          </div>
+          <div class="upload-row">
+            <span class="hint">Or upload</span>
+            <label class="file-button" for="upload-files">Choose files<input id="upload-files" type="file" accept=".bicep,.json" multiple></label>
+            <label class="file-button" for="upload-folder">Choose folder<input id="upload-folder" type="file" webkitdirectory multiple></label>
+          </div>
+          <p class="hint upload-limits">Up to 500 matching files per upload; 12 MiB maximum request size. Folders are filtered to .bicep and .json files.</p>
+          <p id="source-status" class="hint" role="status">No source inspected yet.</p>
+          <p id="source-error" class="error" role="alert" hidden></p>
+          <ul id="source-warnings" class="warnings" hidden></ul>
+          <div class="field"><label for="template">Template entrypoint</label><select id="template" disabled><option value="">Inspect a source first</option></select></div>
+          <div class="field"><label for="parameters">JSON parameter file <span class="optional">optional</span></label><select id="parameters" disabled><option value="">No parameter file</option></select></div>
+          <p class="privacy-note">Uploads are copied to an app-owned temporary workspace on this computer. Source files stay local except for requests to Azure: Azure receives the supplied templates and parameters for validation. Do not include secrets you do not intend to send.</p>
+        </section>
+
+        <section class="panel" aria-labelledby="region-heading">
+          <div class="section-heading"><span class="step">03</span><h2 id="region-heading">Set the validation scope</h2></div>
+          <div class="field"><label for="resource-group">Existing resource group</label><select id="resource-group" disabled><option value="">Choose a subscription first</option></select></div>
+          <p id="scope-error" class="error" role="alert" hidden></p>
+          <div class="field"><label for="region">Target region</label><select id="region" disabled><option value="">Choose a subscription first</option></select></div>
+          <div class="two-columns">
+            <div class="field"><label for="alternative-one">Alternative 1 <span class="optional">optional</span></label><select id="alternative-one" disabled><option value="">None</option></select></div>
+            <div class="field"><label for="alternative-two">Alternative 2 <span class="optional">optional</span></label><select id="alternative-two" disabled><option value="">None</option></select></div>
+          </div>
+          <p class="hint">Alternatives are your manual comparisons, not automatic recommendations. Choose distinct regions.</p>
+          <details class="advanced">
+            <summary>Validation settings</summary>
+            <div class="field"><label for="location-parameter">Location parameter name</label><input id="location-parameter" type="text" value="location" autocomplete="off" spellcheck="false"></div>
+            <p class="hint">The named template parameter is overridden for each region. This changes resource location inputs; it does not move the resource group. Templates without this parameter may be rejected.</p>
+            <div class="field"><label for="validation-level">Provider validation level</label><select id="validation-level"><option value="Provider">Provider — includes RBAC checks</option><option value="ProviderNoRbac">ProviderNoRbac — skips RBAC checks</option></select></div>
+            <p class="hint">ProviderNoRbac does not verify deployment write permissions.</p>
+          </details>
+          <p id="validation-hint" class="hint">Connect to Azure to start.</p>
+          <button type="button" id="validate" class="primary" disabled>Run region preflight <span aria-hidden="true">→</span></button>
+        </section>
+      </div>
+
+      <section id="results-panel" class="panel results-panel" aria-labelledby="results-heading" aria-busy="false">
+        <div class="section-heading"><span class="step">↗</span><h2 id="results-heading">Region comparison</h2></div>
+        <p id="job-status" class="hint" role="status" aria-live="polite">Results will appear here.</p>
+        <p id="job-error" class="error" role="alert" hidden></p>
+        <button id="retry-job" class="secondary" type="button" hidden>Retry result check</button>
+        <div id="results-empty" class="empty-state"><div class="empty-icon" aria-hidden="true">◎</div><h3>A clearer route to deployment</h3><p>Connect an account, inspect your template and choose a region to see the provider validation results side by side.</p></div>
+        <div id="results" class="results"></div>
+        <div class="result-key"><strong>Read results carefully</strong><p><span class="key-dot passed"></span> PASS: provider checks passed only.<br><span class="key-dot blocked"></span> BLOCKED: a validation constraint was found.<br><span class="key-dot unknown"></span> UNKNOWN: validation is inconclusive.</p><p>Live capacity and allocation cannot be guaranteed by this preflight.</p></div>
+      </section>
+    </div>
+    <footer>Local tooling. Explicit scope. No deployment guarantees.</footer>
+  </main>
+</body>
+</html>

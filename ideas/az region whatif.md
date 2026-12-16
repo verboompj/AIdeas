@@ -13,3 +13,16 @@ preferebly a web interface where i can drop in my repo, bicep(s) , arm or terraf
 
 ## Notes
 Is this something that already exists ? why not ? whats the best interface ? 
+
+## Decisions (2026-12-16)
+
+- Build a local web application: a browser-based interface backed by a local process.
+- Accept a local repository/folder path or uploaded infrastructure files and parameters.
+- Require Azure sign-in and explicit selection of the target subscription for subscription-aware validation.
+- Reuse the existing local Azure CLI sign-in (`az login`); inherit `AZURE_CONFIG_DIR` when configured. The app must not change the default subscription or sign out the shared CLI profile.
+- Validate the actual supplied configuration against Azure APIs and resource-provider preflight checks, rather than relying only on a generic regional service catalogue.
+- Assess the preferred region and suggest up to two alternatives, clearly identifying any required configuration changes.
+- Show verified checks, blockers, warnings and unknowns separately, with evidence and timestamps. Unsupported or unresolved checks must not be reported as passed.
+- Validation cannot guarantee live allocation capacity or reserve resources; make this limitation explicit.
+- Project folder: [az-region-whatif](../projects/az-region-whatif/).
+- Architecture, authentication and validation flow: [project README](../projects/az-region-whatif/README.md).
