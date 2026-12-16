@@ -68,6 +68,8 @@ python app.py
 
 Open `http://127.0.0.1:8765/`. Use `python app.py --port 8766` to choose another
 port. The server binds to loopback only; do not expose it through a proxy or tunnel.
+Only one app instance can listen on a given port. After code changes, stop and
+restart the backend; refreshing the page alone only reloads the frontend files.
 
 1. Sign in through your terminal with `az login` if necessary, then click
    **Refresh connection**. Starting the app never launches a sign-in flow.

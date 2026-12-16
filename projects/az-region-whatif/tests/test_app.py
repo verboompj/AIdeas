@@ -376,7 +376,7 @@ class LocationTests(unittest.TestCase):
 class HttpGuardTests(ApplicationFixture):
     def setUp(self):
         super().setUp()
-        self.server = app.ThreadingHTTPServer(
+        self.server = app.LocalServer(
             ("127.0.0.1", 0), app.make_handler(self.application)
         )
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -408,6 +408,13 @@ class HttpGuardTests(ApplicationFixture):
         status, response = self.request({"X-Session-Token": self.application.token})
         self.assertEqual(status, 200)
         self.assertTrue(response["signedIn"])
+
+    def test_second_server_cannot_share_the_same_port(self):
+        with self.assertRaises(OSError):
+            app.LocalServer(
+                ("127.0.0.1", self.server.server_port),
+                app.make_handler(self.application),
+            )
 
     def test_web_cannot_start_login_or_log_out_the_shared_profile(self):
         for path in ("/api/login", "/api/logout"):

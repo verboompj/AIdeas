@@ -11,6 +11,7 @@ from pathlib import Path, PurePosixPath
 import re
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -582,6 +583,16 @@ def require_subscription(value) -> str:
         raise AppError("The subscription must be an Azure subscription UUID.") from exc
 
 
+class LocalServer(ThreadingHTTPServer):
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt":
+            # Windows SO_REUSEADDR can let two app instances share one port.
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def make_handler(app: Application):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
@@ -699,7 +710,10 @@ def main():
     args = parser.parse_args()
     app = Application(AzureCli())
     atexit.register(app.close)
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(app))
+    try:
+        server = LocalServer(("127.0.0.1", args.port), make_handler(app))
+    except OSError as exc:
+        parser.exit(1, f"Cannot start the local server: {exc}. Stop the existing instance or choose another port.\n")
     print(f"Azure Region Preflight: http://127.0.0.1:{server.server_port}/", flush=True)
     print("Local only. Press Ctrl+C to stop. No deployment commands are executed.", flush=True)
     try:
