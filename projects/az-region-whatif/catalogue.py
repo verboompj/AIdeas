@@ -50,6 +50,57 @@ class Catalogue:
     def check(kind, status, message, evidence):
         return {"kind": kind, "status": status, "message": message, "evidence": evidence}
 
+    def api_version(self, namespace, resource_type, collection_type):
+        provider = self.query(("provider", namespace.lower()), ["provider", "show", "--namespace", namespace])
+        entries = provider.get("resourceTypes") if isinstance(provider, dict) else None
+        if not isinstance(entries, list) or any(
+            not isinstance(item, dict) or not isinstance(item.get("resourceType"), str)
+            for item in entries
+        ):
+            raise self.cli_error("Azure returned unsupported provider metadata.")
+        metadata = next((item for item in entries if item["resourceType"].lower() == collection_type.lower()), None)
+        if metadata is None:
+            metadata = next((item for item in entries if item["resourceType"].lower() == resource_type.lower()), {})
+        advertised = metadata.get("apiVersions")
+        versions = sorted((
+            version for version in (advertised if isinstance(advertised, list) else [])
+            if isinstance(version, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}(?:-preview)?", version)
+        ), reverse=True)
+        return next((value for value in versions if not value.endswith("-preview")), versions[0] if versions else None)
+
+    def collection(self, path, version):
+        url = f"{path}?api-version={version}"
+        items, visited = [], set()
+        for _ in range(20):
+            visited.add(url)
+            response = self.query(("collection", url), ["rest", "--method", "get", "--url", url])
+            if not isinstance(response, dict) or not isinstance(response.get("value"), list):
+                raise self.cli_error("Azure returned an unsupported collection response.")
+            items.extend(response["value"])
+            next_link = response.get("nextLink")
+            if next_link is None or next_link == "":
+                return items
+            if not isinstance(next_link, str):
+                raise self.cli_error("Azure returned an invalid continuation link; results are incomplete.")
+            try:
+                next_page = urlsplit(next_link)
+            except ValueError as exc:
+                raise self.cli_error("Azure returned an invalid continuation URL; results are incomplete.") from exc
+            if next_page.scheme not in {"", "https"} or next_page.path.lower() != path.lower() or next_page.fragment:
+                raise self.cli_error("Azure collection continuation is outside the discovered collection; results are incomplete.")
+            # Keep continuation requests on the CLI's Azure cloud, never on a supplied host.
+            url = next_page.path + (f"?{next_page.query}" if next_page.query else "")
+            if url in visited:
+                raise self.cli_error("Azure repeated a collection page; results are incomplete.")
+        raise self.cli_error("Azure collection exceeded the pagination limit; results are incomplete.")
+
+    def compute_skus(self, size, region):
+        return self.query(
+            ("compute", region, size),
+            ["vm", "list-skus", "--location", region, "--size", size,
+             "--resource-type", "virtualMachines", "--all"],
+        )
+
     def service(self, service, region):
         if "/" not in service or service.startswith("module:"):
             return self.check("service", "unknown", "Service type could not be identified.", "Source inventory")
@@ -79,11 +130,7 @@ class Catalogue:
         )
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", size):
             return self.check("size", "unknown", "The compute size is unresolved or not a literal SKU.", "Source inventory; no Compute query was made")
-        skus = self.query(
-            ("compute", region, size),
-            ["vm", "list-skus", "--location", region, "--size", size,
-             "--resource-type", "virtualMachines", "--all"],
-        )
+        skus = self.compute_skus(size, region)
         if not isinstance(skus, list):
             return self.check("size", "unknown", "Azure returned an unsupported compute catalog response.", evidence)
         match = next((sku for sku in skus if sku.get("name", "").lower() == size.lower()), None)
@@ -163,7 +210,7 @@ class Catalogue:
         message = (
             f"{sku} ({platform} workers) is {'listed' if supported else 'not listed'} in {region} "
             "by the subscription-scoped App Service SKU/location lookup. "
-            "This is regional offering evidence, not quota or live allocation capacity."
+            "This is regional offering evidence; quota is reported separately and live allocation capacity is not established."
         )
         return self.check("sku", "passed" if supported else "blocked", message, evidence)
 
@@ -171,53 +218,16 @@ class Catalogue:
         if "/" not in service or service.startswith("module:"):
             return self.check("sku", "unknown", "The resource provider could not be identified for automatic SKU discovery.", "Source inventory")
         namespace, resource_type = service.split("/", 1)
-        provider = self.query(("provider", namespace.lower()), ["provider", "show", "--namespace", namespace])
-        entries = provider.get("resourceTypes", []) if isinstance(provider, dict) else []
-        if not isinstance(entries, list) or any(not isinstance(item, dict) for item in entries):
-            return self.check("sku", "unknown", "Azure returned unsupported provider metadata for automatic SKU discovery.", "Azure provider metadata")
-        metadata = next((item for item in entries if item.get("resourceType", "").lower() == "skus"), None)
-        if metadata is None:
-            metadata = next((item for item in entries if item.get("resourceType", "").lower() == resource_type.lower()), {})
-        advertised_versions = metadata.get("apiVersions")
-        advertised_versions = advertised_versions if isinstance(advertised_versions, list) else []
-        versions = sorted((
-            version for version in advertised_versions
-            if isinstance(version, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}(?:-preview)?", version)
-        ), reverse=True)
-        version = next((value for value in versions if not value.endswith("-preview")), versions[0] if versions else None)
+        version = self.api_version(namespace, resource_type, "skus")
         if not version:
             return self.check("sku", "unknown", f"Azure provider metadata supplied no API version for automatic SKU discovery; regional service support alone cannot verify {sku}.", f"Azure CLI: az provider show --namespace {namespace} --subscription {self.subscription}")
         path = f"/subscriptions/{self.subscription}/providers/{namespace}/skus"
         url = f"{path}?api-version={version}"
         evidence = f"Azure CLI: az rest --method get --url {url} --subscription {self.subscription}; exact resource type, SKU and locations compared with {region}"
-        items = []
-        visited = set()
-        for _ in range(20):
-            visited.add(url)
-            try:
-                response = self.query(("provider-skus", namespace.lower(), url), ["rest", "--method", "get", "--url", url])
-            except self.cli_error as exc:
-                return self.check("sku", "unknown", f"Automatic SKU catalogue discovery could not verify {sku}. Azure reported: {exc}", evidence)
-            if not isinstance(response, dict) or not isinstance(response.get("value"), list):
-                return self.check("sku", "unknown", "The provider SKU catalogue has an unsupported response shape.", evidence)
-            items.extend(response["value"])
-            next_link = response.get("nextLink")
-            if next_link is None or next_link == "":
-                break
-            if not isinstance(next_link, str):
-                return self.check("sku", "unknown", "The provider SKU catalogue has an invalid continuation link.", evidence)
-            try:
-                next_page = urlsplit(next_link)
-            except ValueError:
-                return self.check("sku", "unknown", "The provider SKU catalogue has an invalid continuation URL.", evidence)
-            if next_page.scheme not in {"", "https"} or next_page.path.lower() != path.lower() or next_page.fragment:
-                return self.check("sku", "unknown", "The provider SKU catalogue continuation is outside the discovered collection; results are incomplete.", evidence)
-            # Keep continuation requests on the CLI's Azure cloud, never on a supplied host.
-            url = next_page.path + (f"?{next_page.query}" if next_page.query else "")
-            if url in visited:
-                return self.check("sku", "unknown", "The provider SKU catalogue repeated a page; results are incomplete.", evidence)
-        else:
-            return self.check("sku", "unknown", "The provider SKU catalogue exceeded the pagination limit; results are incomplete.", evidence)
+        try:
+            items = self.collection(path, version)
+        except self.cli_error as exc:
+            return self.check("sku", "unknown", f"Automatic SKU catalogue discovery could not verify {sku}. Azure reported: {exc}", evidence)
         if not items or any(
             not isinstance(item, dict)
             or not isinstance(item.get("name"), str)
@@ -248,7 +258,7 @@ class Catalogue:
             return self.check("sku", "blocked", f"{sku} is not listed for {service} in this region.", evidence)
         if any(item.get("restrictions") for item in supported):
             return self.check("sku", "unknown", f"{sku} is listed with restrictions that have not been resolved.", evidence)
-        return self.check("sku", "passed", f"{sku} is listed for this resource type and region. Quota and live capacity were not checked.", evidence)
+        return self.check("sku", "passed", f"{sku} is listed for this resource type and region. Quota is reported separately; live capacity is not established.", evidence)
 
     def sku(self, service, sku, region, tier=None, platform=None, resource_kind=None):
         if service.lower() == "microsoft.web/serverfarms":

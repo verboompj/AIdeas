@@ -21,6 +21,7 @@ from uuid import UUID, uuid4
 
 from catalogue import Catalogue
 from inventory import Inventory
+from quota import Quotas
 
 
 ROOT = Path(__file__).resolve().parent
@@ -30,6 +31,7 @@ SOURCE_EXTENSIONS = {".bicep", ".bicepparam", ".json"}
 IGNORED_DIRS = {".git", ".local", ".terraform", "node_modules", ".venv", "venv"}
 CAPACITY_NOTE = "Live allocation capacity is not exposed or guaranteed by these catalog checks."
 CATALOGUE_NOTE = "Automatic service-region checks, provider SKU catalogue discovery and Compute/App Service lookups. Labeled Microsoft documentation rules supplement selected SKUs. Missing or unsupported Azure evidence remains unknown; no per-service setup is required."
+QUOTA_NOTE = "Live subscription/region usage and limits where Azure exposes a usable counter. Available = max(limit - used, 0). Shared quotas are not additive; missing mappings, requested quantities and service-specific constraints remain unverified."
 
 
 class AppError(Exception):
@@ -290,8 +292,9 @@ class Application:
             if not set(regions).issubset(offered):
                 raise AppError("A selected region is not listed for this subscription.")
             catalogue = Catalogue(self.cli, subscription, CliError)
+            quotas = Quotas(catalogue)
             for region in regions:
-                services = [catalogue.assess(item, region) for item in inventory["services"]]
+                services = [quotas.assess(catalogue.assess(item, region), region) for item in inventory["services"]]
                 statuses = {item["status"] for item in services}
                 status = (
                     "blocked" if "blocked" in statuses
@@ -301,13 +304,13 @@ class Application:
                 result = {
                     "region": region, "status": status,
                     "summary": {
-                        "passed": "Live catalogs and, where labeled, documented SKU rules support the checked regional attributes.",
-                        "blocked": "A requested service, SKU or size is not listed or is restricted in this region.",
-                        "unknown": "Some service/SKU/size availability could not be established; see the individual checks.",
+                        "passed": "Checked regional attributes are supported and matched quota counters have remaining headroom. This does not establish deployment capacity or requested-quantity fit.",
+                        "blocked": "A checked attribute is unavailable/restricted or a matched quota counter is exhausted.",
+                        "unknown": "Some support or available-quota evidence could not be verified; see the individual checks.",
                     }[status],
                     "checkedAt": datetime.now(timezone.utc).isoformat(),
-                    "details": {"services": services},
-                    "coverage": {"catalogue": CATALOGUE_NOTE, "liveCapacity": CAPACITY_NOTE},
+                    "details": {"services": services, "quotas": quotas.regional_reports(region)},
+                    "coverage": {"catalogue": CATALOGUE_NOTE, "quota": QUOTA_NOTE, "liveCapacity": CAPACITY_NOTE},
                     "warnings": inventory["warnings"] + ([] if services else ["No service declarations could be identified."]),
                 }
                 with self.lock:
@@ -452,7 +455,7 @@ def main():
     except OSError as exc:
         parser.exit(1, f"Cannot start the local server: {exc}. Stop the existing instance or choose another port.\n")
     print(f"Azure Region Preflight: http://127.0.0.1:{server.server_port}/", flush=True)
-    print("Local only. Catalog reads only; no compilation or deployment validation.", flush=True)
+    print("Local only. Catalog and quota reads only; no compilation or deployment validation.", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

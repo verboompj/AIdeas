@@ -204,7 +204,7 @@
     const issue = checkIssue();
     $("check-hint").textContent = issue || "Ready. Only service/SKU and region identifiers are queried; source files stay local.";
     $("check-regions").disabled = Boolean(issue);
-    $("check-regions").textContent = state.jobBusy ? "Checking regions…" : "Check region availability →";
+    $("check-regions").textContent = state.jobBusy ? "Checking support and quota…" : "Check support + available quota →";
     $("results-panel").setAttribute("aria-busy", String(state.jobBusy));
     renderDashboard();
   }
@@ -428,7 +428,7 @@
   }
 
   function serviceKey(service) {
-    return JSON.stringify(["service", "sku", "skuTier", "size", "location", "source", "kind", "platform"].map((key) => service[key] ?? null));
+    return JSON.stringify(["service", "sku", "skuTier", "size", "location", "source", "kind", "platform", "zoneRedundant"].map((key) => service[key] ?? null));
   }
 
   function runMatchesInputs() {
@@ -468,12 +468,34 @@
   }
 
   function assessedKind(service) {
-    return service?.checks?.length ? statusKind(service.status) : "unknown";
+    if (!service?.checks?.length) return "unknown";
+    const support = statusKind(service.supportStatus ?? service.status);
+    if (support === "blocked" || service.quota?.status === "blocked") return "blocked";
+    return support === "passed" && service.quota?.status === "passed" ? "passed" : "unknown";
+  }
+
+  function quotaSummary(quota, checked) {
+    const section = node("div", `quota-summary ${quota?.status || "unknown"}`);
+    const label = quota ? { passed: "Headroom reported", blocked: "Exhausted", unknown: "Unverified" }[quota.status] || "Unverified"
+      : checked ? "Unverified" : "Not checked";
+    section.append(node("strong", "quota-heading", `Available quota · ${label}`));
+    for (const metric of quota?.metrics || []) {
+      const line = node("div", `quota-metric ${statusKind(metric.status)}`);
+      const format = (value) => typeof value === "number" && Number.isFinite(value) ? value.toLocaleString() : "Unknown";
+      line.append(
+        node("span", "quota-available", `${format(metric.available)} ${metric.unit || "(unit unverified)"} available`),
+        node("small", "", `${metric.label || metric.name || "Quota counter"} · Used ${format(metric.used)} / Limit ${format(metric.limit)}`)
+      );
+      section.append(line);
+    }
+    return section;
   }
 
   function dashboardCell(service, checked, result, region, currentRun) {
     const kind = assessedKind(checked);
-    const label = checked ? { passed: "Supported", blocked: "Unavailable", unknown: "Unknown" }[kind]
+    const support = checked ? statusKind(checked.supportStatus ?? checked.status) : "unknown";
+    const label = checked ? kind === "passed" ? "Support + quota headroom"
+      : kind === "blocked" ? support === "blocked" ? "Unavailable" : "Quota exhausted" : "Unverified"
       : result ? "Unknown" : state.jobBusy && currentRun ? "Checking" : "Not checked";
     const cell = node("td", `availability-cell ${kind}`);
     const details = node("details", "service-evidence");
@@ -489,10 +511,22 @@
     else details.append(node("p", "hint", result
       ? "No catalogue evidence was returned for this configuration."
       : "Run an availability check for this selection. No availability has been confirmed yet."));
+    if (checked?.quota) {
+      const evidence = node("div", "quota-evidence");
+      evidence.append(
+        node("strong", "", "Quota evidence"),
+        node("p", "check-message", checked.quota.message || "Available quota is unverified."),
+        node("p", "check-evidence", `Scope: ${checked.quota.scope || "Unverified"}`),
+        node("p", "check-evidence", checked.quota.evidence || "No quota query evidence was returned.")
+      );
+      details.append(evidence);
+    }
     const notes = node("ul", "warnings service-notes");
     warnings(notes, (checked || service).notes);
     details.append(notes);
     cell.append(details);
+    if (checked) cell.append(node("small", "support-status", `Catalogue: ${{ passed: "Supported", blocked: "Unavailable", unknown: "Unverified" }[support]}`));
+    cell.append(quotaSummary(checked?.quota, Boolean(checked)));
     return cell;
   }
 
@@ -548,8 +582,8 @@
     $("dashboard-caption").textContent = `One row per discovered service configuration. Totals refer to ${target || "the target region"} only. Expand a status for evidence.`;
     $("dashboard-status").textContent = state.run && !currentRun
       ? "Inputs changed. These selections have not been checked; previous results are not applied. Run a new availability check."
-      : results.length ? `${services.length} service configurations. Green = supported, orange = unknown, red = unavailable.`
-        : state.jobBusy && currentRun ? "Checking discovered services against Azure catalogues. Pending checks remain orange."
+      : results.length ? `${services.length} service configurations. Green = support + matched quota headroom; orange = unverified; red = unavailable or quota exhausted.`
+        : state.jobBusy && currentRun ? "Checking discovered services and regional available quota. Pending checks remain orange."
           : services.length ? "Services discovered. Orange means not checked yet; choose your regions and run an availability check."
             : "No services discovered yet. Inspect a source below to populate this dashboard.";
     warnings($("dashboard-warnings"), [...new Set([
@@ -569,10 +603,11 @@
       title.append(node("span", "region-role", result.region === state.run?.region ? "Target region" : "Chosen alternative"), node("h3", "", result.region));
       heading.append(title, statusBadge(result.status));
       card.append(heading, node("p", "region-summary", result.summary || "No summary was returned."));
-      if (kind === "passed") card.append(node("p", "result-disclaimer", "Live catalogues and, where labeled, Microsoft documentation support the checked regional attributes. This is not deployment readiness or a live capacity guarantee."));
+      if (kind === "passed") card.append(node("p", "result-disclaimer", "Checked support attributes and matched quota counters have headroom. Requested quantities, other service limits and live deployment capacity are not established."));
       const coverage = node("dl", "coverage");
       for (const [label, value] of [
         ["Catalogue", result.coverage?.catalogue || "Not reported"],
+        ["Available quota", result.coverage?.quota || "Not checked"],
         ["Live capacity", result.coverage?.liveCapacity || "Not checked"]
       ]) {
         const row = node("div");
@@ -609,7 +644,7 @@
         state.jobTimer = setTimeout(() => { void pollJob(version); }, 1800);
       } else {
         state.jobBusy = false;
-        $("job-status").textContent = job.status === "completed" ? "Catalogue checks complete. Results apply to the input snapshot below, not subsequent input changes." : "Catalogue checks failed.";
+        $("job-status").textContent = job.status === "completed" ? "Support and available-quota checks complete. Results are a snapshot; shared quota may change." : "Support/quota checks failed.";
         if (job.status !== "completed" && job.status !== "failed") message("job-error", "The server returned an unrecognized job status. Run a new check.");
       }
     } catch (error) {
@@ -644,7 +679,7 @@
     $("run-context")?.remove();
     $("results").before(context);
     message("job-error", "");
-    $("job-status").textContent = "Starting service, SKU and size catalogue checks…";
+    $("job-status").textContent = "Starting service support and available-quota checks…";
     updateControls();
     $("results-panel").scrollIntoView({ block: "start" });
     try {

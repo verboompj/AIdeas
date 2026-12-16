@@ -1,7 +1,7 @@
 # Azure Region Preflight
 
 A local web interface for checking **services, SKUs, compute sizes and locations**
-against Azure availability catalogues in a selected subscription. Compare a
+against Azure availability catalogues and **available quota** in a selected subscription. Compare a
 target region with up to two manually selected alternatives.
 
 **This is not deployment validation.** The app does not compile Bicep, restore
@@ -39,7 +39,7 @@ Infer target region; allow manual override
                     |
 Automatically select checks and discover provider SKU catalogues
                     |
-Query subscription-scoped Azure catalogues for each candidate region
+Query subscription-scoped support and quota APIs for each candidate region
                     |
 Report individual checks, evidence, blockers and unknowns
 ```
@@ -67,19 +67,21 @@ Python changes; a page refresh alone reloads only the frontend.
    when omitted. Change the dropdown to override it, or use **Use configuration
    region** to restore it. An unresolved configured region requires a manual
    target, not values for unrelated parameters.
-5. Optionally select two distinct alternatives, then **Check region availability**.
+5. Optionally select two distinct alternatives, then **Check support + available quota**.
    The dashboard lists each discovered service configuration with its SKU/tier,
    size and a status for each selected region. Expand a status for its evidence.
 
-The dashboard uses **green** for supported, **orange** for unknown or unchecked,
-and **red** for unavailable/restricted. Summary counts refer to the target
+The dashboard uses **green** for checked support plus headroom in matched quota
+counters, **orange** for incomplete/unknown support or quota, and **red** for
+unavailable/restricted attributes or exhausted matched quota. Summary counts refer to the target
 region only; alternative regions have separate columns. Discovery alone never
 produces a green result. Changing source, parameters, subscription or regions
 resets dashboard statuses until the matching selection is checked.
 Expanded status cells show the Azure CLI query and catalogue evidence used.
 **CLI + Microsoft docs** explicitly labels a live service-region check combined
 with a reviewed Microsoft regional SKU rule, rather than a live SKU-eligibility
-API response. These documentation-backed checks may be green; they do not prove
+API response. This labels support evidence only; quota comes from a separate live
+usage/limit read. Documentation-backed support alone is not green and does not prove
 subscription-specific SKU eligibility, deployment permission or capacity.
 
 Region column headings identify the **region actually checked**. The template's
@@ -121,6 +123,45 @@ service-only evidence into SKU support.
 | Bastion `Basic` / `Standard` / `Premium` | Live service-region metadata + [Microsoft's regional SKU support rule](https://learn.microsoft.com/en-us/azure/bastion/bastion-sku-comparison#regional-availability) | These tiers are documented as available wherever Bastion is supported. Developer remains unknown. |
 | Other service-specific SKU APIs | Extracted; automatic standard-catalogue discovery attempted | Nonstandard APIs may require further internal coverage. No usable SKU evidence means unknown, not unavailable. |
 
+## Available quota
+
+Every region cell shows **available**, **used**, **limit** and the native quota
+unit for matched counters. Available is `max(limit - used, 0)`, not the total
+limit. Numeric strings from Azure CLI are accepted; missing, negative,
+non-finite or ambiguous values remain unverified, never zero or assumed
+unlimited. A valid zero limit or exhausted/overdrawn counter is red.
+
+The app automatically discovers the provider's `locations/usages` API version
+and queries the selected subscription/region. If that collection is not
+advertised, it probes the conventional regional usage endpoint using the
+resource's advertised version. Requests/failures are cached per provider/region,
+and bounded continuation handling is shared with SKU catalogues. Permission
+errors, unsupported APIs and unmapped counters are explicit orange evidence.
+No provider registration, quota change or increase request is performed.
+
+- **Compute VMs/VMSS:** regional vCPU, VM count and the exact size family's vCPU
+  counters. Family is read from the live Compute SKU response, not guessed from
+  the VM name. Missing family evidence keeps quota unverified even if regional
+  vCPU headroom is shown.
+- **AKS:** the declared pool size's Compute quota is shown, but AKS-specific quota
+  is not established; the combined result remains unknown unless already blocked.
+- **App Service Plans:** exact SKU counter, with `_AZ` only for a resolved
+  zone-redundant plan. `zoneRedundant` is read from the source automatically;
+  unresolved placement is unknown. These are provider-reported SKU counters,
+  not OS/stamp-specific capacity or a per-app quota.
+- **Other providers:** counters whose non-localized name matches the resource
+  type or a resource-type-qualified SKU identifier. Unrelated or unmapped
+  provider counters do not make a service green or red. Raw provider responses
+  appear once per region in the expanded regional evidence.
+
+Support status is preserved separately from quota status. Both must pass for
+the combined green signal. A service can therefore show **Catalogue: Supported**
+and **Available quota: Unverified**. Shared regional/family/SKU quotas can repeat
+across rows: **do not sum them**. This is headroom reporting, not a calculation
+that the architecture's requested instance counts, pools, autoscaling or other
+resource-specific constraints fit. Quota headroom still does not prove physical
+capacity or guarantee deployment.
+
 Azure locations are also fetched using an explicit-subscription ARM REST request.
 Catalogue responses and failures are cached within a comparison job.
 Continuation links are constrained to the discovered collection; requests stay
@@ -133,13 +174,13 @@ citations and a review date in each result; documentation is not fetched at
 runtime. Update the rules when Microsoft changes its guidance.
 
 - **Passed:** live catalogues and, where explicitly labeled, reviewed Microsoft
-  SKU rules support the checked regional attributes.
+  SKU rules support the checked attributes, and matched quota counters have headroom.
 - **Blocked:** a service, SKU or size is not listed, or a supported check found
-  an applicable subscription/location restriction.
+  an applicable subscription/location restriction, or a matched quota is exhausted.
 - **Unknown:** a relevant expression, module expansion, catalogue or permission
-  could not be resolved. Other checks still run; request errors are shown.
+  could not be resolved, or quota could not be safely matched/verified. Other checks still run; request errors are shown.
 
-There is **no** deployment, parameter, template correctness, RBAC, policy, quota,
+There is **no** deployment, parameter, template correctness, RBAC, policy,
 runtime, cost or live-capacity validation. Catalogues do not reserve resources
 or guarantee allocation. Alternatives are manual comparisons, not automatic
 recommendations. This deliberately replaces the earlier provider-preflight flow.

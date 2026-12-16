@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT))
 import app
 from catalogue import Catalogue
 from inventory import Inventory
+from quota import Quotas
 
 SUBSCRIPTION = "11111111-2222-3333-4444-555555555555"
 
@@ -266,12 +267,28 @@ module external 'br/public:avm/res/web/serverfarm:0.1.0' = {
             }],
         }))
         self.assertEqual(Inventory(self.root).read("main.json")["services"][0]["platform"], "linux")
+        self.assertFalse(Inventory(self.root).read("main.json")["services"][0]["zoneRedundant"])
+
+    def test_appservice_quota_zone_hint_is_resolved_without_other_parameter_validation(self):
+        self.write("main.bicep", """
+param unknownZone bool
+resource zonal 'Microsoft.Web/serverfarms@2023-12-01' = {
+ sku: { name: 'P1v3' }
+ properties: { zoneRedundant: true }
+}
+resource unknown 'Microsoft.Web/serverfarms@2023-12-01' = {
+ sku: { name: 'P1v3' }
+ properties: { zoneRedundant: unknownZone }
+}
+""")
+        items = Inventory(self.root).read("main.bicep")["services"]
+        self.assertEqual([item["zoneRedundant"] for item in items], [True, None])
 
 
 class FakeCli:
     def __init__(self):
         self.calls = []
-        self.compute = [{"name": "Standard_D2as_v5", "restrictions": []}]
+        self.compute = [{"name": "Standard_D2as_v5", "family": "standardDASv5Family", "restrictions": []}]
         self.failure = None
         self.provider_locations = ["East US"]
         self.cloud = "AzureCloud"
@@ -292,6 +309,19 @@ class FakeCli:
         }
         self.pages = {}
         self.appservice_locations = [{"name": "East US"}]
+        self.usages = {
+            "Microsoft.Compute": {"value": [
+                {"name": {"value": "cores", "localizedValue": "Total Regional vCPUs"}, "currentValue": "0", "limit": "100", "unit": "Count"},
+                {"name": {"value": "virtualMachines"}, "currentValue": 0, "limit": 25000, "unit": "Count"},
+                {"name": {"value": "standardDASv5Family"}, "currentValue": 0, "limit": 100, "unit": "Count"},
+            ]},
+            "Microsoft.Web": {"value": [
+                {"name": {"value": "B1", "localizedValue": "B1 VMs"}, "currentValue": 3, "limit": 10, "unit": "Instances"},
+                {"name": {"value": "F1"}, "currentValue": 10, "limit": 10, "unit": "Instances"},
+                {"name": {"value": "P1v3"}, "currentValue": 10, "limit": 10, "unit": "Instances"},
+                {"name": {"value": "P1v3_AZ"}, "currentValue": 6, "limit": 10, "unit": "Instances"},
+            ]},
+        }
 
     def run(self, args):
         self.calls.append(args)
@@ -319,6 +349,12 @@ class FakeCli:
                 return self.pages[url]
             if "/locations?" in url:
                 return {"value": [{"name": "eastus"}, {"name": "westus"}]}
+            if "/usages?" in url:
+                namespace = url.split("/providers/")[1].split("/")[0]
+                response = self.usages.get(namespace, app.CliError("No regional quota endpoint"))
+                if isinstance(response, Exception):
+                    raise response
+                return response
             if "/skus?" in url:
                 namespace = url.split("/providers/")[1].split("/")[0]
                 if namespace not in self.provider_skus:
@@ -557,6 +593,114 @@ class CatalogueTests(unittest.TestCase):
         self.assertTrue(any(check.get("basis") == "documentation" for check in result["checks"]))
 
 
+class QuotaTests(unittest.TestCase):
+    def setUp(self):
+        self.cli = FakeCli()
+        self.catalogue = Catalogue(self.cli, SUBSCRIPTION, app.CliError)
+        self.quotas = Quotas(self.catalogue)
+
+    def assess(self, item, region="eastus"):
+        return self.quotas.assess(self.catalogue.assess(item, region), region)
+
+    def plan(self, **overrides):
+        return row(service="Microsoft.Web/serverfarms", size=None, sku="B1", platform="linux", zoneRedundant=False, **overrides)
+
+    def test_available_quota_is_limit_minus_used_and_not_an_unrelated_sku(self):
+        result = self.assess(self.plan())
+        self.assertEqual(result["supportStatus"], "passed")
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["quota"]["metrics"], [{
+            "name": "B1", "label": "B1 VMs", "used": 3, "limit": 10,
+            "available": 7, "unit": "Instances", "status": "passed",
+        }])
+        zonal = {**self.plan(), "sku": "P1v3", "zoneRedundant": True}
+        self.assertEqual(self.assess(zonal)["quota"]["metrics"][0]["available"], 4)
+        unknown = {**zonal, "zoneRedundant": None}
+        self.assertEqual(self.assess(unknown)["status"], "unknown")
+        queries = [args for args in self.cli.calls if "/usages?" in " ".join(args)]
+        self.assertEqual(len(queries), 1)
+        self.assertTrue(all(args[-2:] == ["--subscription", SUBSCRIPTION] for args in self.cli.calls))
+
+    def test_exhausted_and_invalid_quota_are_never_success_shaped_defaults(self):
+        for used, limit, available, status in (
+            ("3", "10", 7, "passed"),
+            (0, 0, 0, "blocked"),
+            (10, 10, 0, "blocked"),
+            (12, 10, 0, "blocked"),
+            (None, 10, None, "unknown"),
+            (0, -1, None, "unknown"),
+            (0, "NaN", None, "unknown"),
+            (True, 10, None, "unknown"),
+        ):
+            with self.subTest(used=used, limit=limit):
+                self.cli.usages["Microsoft.Web"]["value"][0].update(currentValue=used, limit=limit)
+                catalogue = Catalogue(self.cli, SUBSCRIPTION, app.CliError)
+                result = Quotas(catalogue).assess(catalogue.assess(self.plan(), "eastus"), "eastus")
+                self.assertEqual(result["status"], status)
+                self.assertEqual(result["quota"]["metrics"][0]["available"], available)
+
+    def test_compute_quota_uses_exact_sku_family_and_keeps_shared_values_separate(self):
+        self.cli.usages["Microsoft.Compute"]["value"][0]["currentValue"] = "20"
+        self.cli.usages["Microsoft.Compute"]["value"][2]["currentValue"] = 5
+        first = self.assess(row())
+        second = self.assess(row(source="other.bicep:vm"))
+        metrics = {entry["name"]: entry["available"] for entry in first["quota"]["metrics"]}
+        self.assertEqual(metrics, {"cores": 80, "virtualMachines": 25000, "standardDASv5Family": 95})
+        self.assertEqual(first["quota"]["metrics"], second["quota"]["metrics"])
+        self.assertEqual(sum(args[:2] == ["vm", "list-skus"] for args in self.cli.calls), 1)
+        self.assertEqual(sum("/usages?" in " ".join(args) for args in self.cli.calls), 1)
+
+    def test_missing_family_and_aks_specific_limits_keep_the_combined_result_unknown(self):
+        del self.cli.compute[0]["family"]
+        result = self.assess(row())
+        self.assertEqual(result["supportStatus"], "passed")
+        self.assertEqual(result["status"], "unknown")
+        self.assertEqual(len(result["quota"]["metrics"]), 2)
+        self.assertIn("family", result["quota"]["message"])
+        self.cli.compute[0]["family"] = "standardDASv5Family"
+        aks = self.assess(row(service="Microsoft.ContainerService/managedClusters"))
+        self.assertEqual(aks["quota"]["status"], "unknown")
+        self.assertIn("AKS-specific", aks["quota"]["message"])
+
+    def test_quota_queries_are_region_specific_and_errors_are_visible_and_cached(self):
+        self.assess(self.plan())
+        self.cli.usages["Microsoft.Web"] = app.CliError("Quota read denied in westus")
+        result = self.assess(self.plan(), "westus")
+        self.assess(self.plan(), "westus")
+        self.assertEqual(result["quota"]["status"], "unknown")
+        self.assertEqual(result["quota"]["metrics"], [])
+        self.assertIn("Quota read denied", result["quota"]["message"])
+        urls = [args[args.index("--url") + 1] for args in self.cli.calls if "/usages?" in " ".join(args)]
+        self.assertEqual(len(urls), 2)
+        self.assertIn("/locations/eastus/", urls[0])
+        self.assertIn("/locations/westus/", urls[1])
+
+    def test_automatic_provider_quota_discovery_requires_a_safe_counter_match(self):
+        self.cli.providers["Contoso.Example"] = ["widgets", "locations/usages"]
+        self.cli.usages["Contoso.Example"] = {"value": [
+            {"name": {"value": "widgets"}, "currentValue": 1, "limit": 5, "unit": "Count"},
+            {"name": {"value": "gadgets"}, "currentValue": 5, "limit": 5, "unit": "Count"},
+        ]}
+        item = row(service="Contoso.Example/widgets", size=None)
+        self.assertEqual(self.assess(item)["quota"]["metrics"][0]["available"], 4)
+        unmatched = row(service="Contoso.Example/other", size=None)
+        self.assertEqual(self.assess(unmatched)["quota"]["status"], "unknown")
+        self.assertEqual(self.assess(unmatched)["quota"]["metrics"], [])
+
+    def test_partial_or_ambiguous_quota_data_remains_unverified(self):
+        entry = self.cli.usages["Microsoft.Web"]["value"][0]
+        for response in (
+            {"value": []}, {"value": [entry, entry]},
+            {"value": [entry], "nextLink": "/outside/collection"},
+            {"value": [{**entry, "unit": None}]},
+        ):
+            with self.subTest(response=response):
+                self.cli.usages["Microsoft.Web"] = response
+                catalogue = Catalogue(self.cli, SUBSCRIPTION, app.CliError)
+                result = Quotas(catalogue).assess(catalogue.assess(self.plan(), "eastus"), "eastus")
+                self.assertEqual(result["quota"]["status"], "unknown")
+
+
 class ApplicationTests(Fixture):
     def setUp(self):
         super().setUp()
@@ -588,6 +732,11 @@ resource vm 'Microsoft.Compute/virtualMachines@2024-01-01' = {
             args[args.index("--location") + 1] for args in self.cli.calls if args[:2] == ["vm", "list-skus"]
         ], ["eastus", "westus"])
         self.assertEqual(job["results"][1]["details"]["services"][0]["location"], "eastus")
+        checked = job["results"][0]["details"]["services"][0]
+        self.assertEqual(checked["supportStatus"], "passed")
+        self.assertEqual(checked["quota"]["metrics"][0]["available"], 100)
+        self.assertIn("quota", job["results"][0]["coverage"])
+        self.assertEqual(len(job["results"][0]["details"]["quotas"]), 1)
         self.assertFalse(any(args[0] in {"bicep", "deployment", "group"} for args in self.cli.calls))
 
     def test_path_discovery_and_upload_traversal_protection(self):

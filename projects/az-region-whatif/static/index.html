@@ -17,7 +17,7 @@
   <main>
     <section class="intro" aria-labelledby="page-title">
       <h1 id="page-title">Regional availability dashboard</h1>
-      <p class="lede">Your discovered services, SKUs and sizes at a glance. Compare the target region and up to two alternatives using subscription-specific Azure catalogues.</p>
+      <p class="lede">Compare discovered services, SKUs and sizes across regions, with catalogue support and available quota from your selected Azure subscription.</p>
     </section>
 
     <section id="results-panel" class="panel results-panel" aria-labelledby="results-heading" aria-busy="false">
@@ -27,9 +27,9 @@
       <button id="retry-job" class="secondary" type="button" hidden>Retry result check</button>
       <dl class="dashboard-totals" aria-label="Target region service totals">
         <div class="summary-card"><dt>Discovered configurations</dt><dd id="total-services">0</dd></div>
-        <div class="summary-card summary-passed"><dt>Green · Supported</dt><dd id="total-passed">0</dd></div>
+        <div class="summary-card summary-passed"><dt>Green · Support + quota headroom</dt><dd id="total-passed">0</dd></div>
         <div class="summary-card summary-unknown"><dt>Orange · Unknown / unchecked</dt><dd id="total-unknown">0</dd></div>
-        <div class="summary-card summary-blocked"><dt>Red · Unavailable / restricted</dt><dd id="total-blocked">0</dd></div>
+        <div class="summary-card summary-blocked"><dt>Red · Unavailable / exhausted</dt><dd id="total-blocked">0</dd></div>
       </dl>
       <p id="dashboard-status" class="hint" role="status">No services discovered yet.</p>
       <ul id="dashboard-warnings" class="warnings" hidden></ul>
@@ -45,7 +45,7 @@
         <summary>Region summaries and raw evidence</summary>
         <div id="results" class="results"></div>
       </details>
-      <div class="result-key"><strong>Traffic-light key</strong><p><span class="key-dot passed"></span> Green: live catalogue evidence or a labeled documented SKU rule supports the checked attributes.<br><span class="key-dot unknown"></span> Orange: unknown, unchecked or incomplete evidence.<br><span class="key-dot blocked"></span> Red: unavailable or restricted in this region.</p><p><strong>CLI + Microsoft docs</strong> means a live service-region check combined with a reviewed Microsoft SKU rule, not a live SKU-eligibility API. Unsupported SKUs and unfetched modules remain orange. No live capacity, quota, parameter, RBAC or deployment verification is performed.</p></div>
+      <div class="result-key"><strong>Traffic-light key</strong><p><span class="key-dot passed"></span> Green: checked support attributes pass and matched quota counters have available headroom.<br><span class="key-dot unknown"></span> Orange: support or quota is unknown, unchecked or incomplete.<br><span class="key-dot blocked"></span> Red: unavailable/restricted, or a matched quota is exhausted.</p><p>Available quota = limit minus used, floored at zero. Shared quotas repeat across resources: do not add them together. Requested quantities and all service-specific limits are not evaluated. Headroom is not live allocation capacity or a deployment guarantee.</p><p><strong>CLI + Microsoft docs</strong> labels catalogue support based on a live service-region check plus a reviewed Microsoft SKU rule. Quota is a separate live read. Missing quota, unsupported SKUs and unfetched modules remain orange. No parameter, RBAC or deployment validation is performed.</p></div>
     </section>
 
     <div class="workspace" id="configuration">
@@ -70,7 +70,7 @@
         <section class="panel" aria-labelledby="source-heading">
           <div class="section-heading"><span class="step">02</span><h2 id="source-heading">Choose your infrastructure</h2></div>
           <p class="hint">Bicep and ARM JSON templates are supported, with JSON or <code>.bicepparam</code> parameter files. Terraform is not supported yet.</p>
-          <p class="hint">Services, SKUs, sizes and locations are discovered automatically; no per-service setup is required. The app selects built-in checks and discovers provider SKU catalogues. Azure does not expose a universal SKU or capacity API, so missing evidence remains orange.</p>
+          <p class="hint">Services, SKUs, sizes and locations are discovered automatically; no per-service setup is required. The app selects checks and discovers provider SKU and regional quota APIs. Missing or unmapped evidence remains orange.</p>
           <p class="hint">No compiler or Bicep restore is needed. Source is inspected without executing it; unfetched modules and unresolved service, SKU, size or location expressions remain unknown.</p>
           <div class="field">
             <label for="source-path">Local repository, folder or file</label>
@@ -122,12 +122,12 @@
             <p class="hint">Used only to infer the configured target region; an empty field uses <code>location</code>. A missing or unresolved parameter does not block checks with a manually selected target. Source files are not changed.</p>
           </details>
           <p id="check-hint" class="hint">Connect to Azure to start.</p>
-          <button type="button" id="check-regions" class="primary" disabled>Check region availability <span aria-hidden="true">→</span></button>
+          <button type="button" id="check-regions" class="primary" disabled>Check support + available quota <span aria-hidden="true">→</span></button>
         </section>
       </div>
 
     </div>
-    <footer>Local source inventory. Azure availability catalogues. No deployment guarantees.</footer>
+    <footer>Local source inventory. Azure support and available quota. No live capacity or deployment guarantees.</footer>
   </main>
 </body>
 </html>

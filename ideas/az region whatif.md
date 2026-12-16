@@ -28,6 +28,8 @@ Is this something that already exists ? why not ? whats the best interface ?
 - Do not execute environment/secret/file-loading functions or restore external modules. Templates and parameter payloads stay local; only availability identifiers are queried against Azure.
 - Assess the preferred region and compare up to two manually selected alternatives. Automatic recommendations remain a future step; comparisons do not rewrite or certify relocation of the template.
 - Show verified checks, blockers, warnings and unknowns separately, with evidence and timestamps. Unsupported or unresolved checks must not be reported as passed.
-- Catalogue checks do not validate deployment readiness, permissions, policy or quota, and cannot guarantee live allocation capacity or reserve resources; make these limitations explicit.
+- Automatically query regional subscription usage/limits and show **available quota** (limit minus used), alongside used and total limit. Match VM family/regional and App Service SKU counters without per-service setup; discover other provider usage APIs. Unexposed, ambiguous or unmapped quotas remain unverified, never zero or assumed unlimited.
+- Show catalogue support and quota evidence separately. Green requires checked support plus headroom in matched quota counters; exhausted matched counters are red, incomplete evidence is orange. Shared limits are not additive, and requested quantities are not aggregated.
+- These checks do not validate deployment readiness, permissions or policy, and cannot guarantee live allocation capacity or reserve resources; make these limitations explicit.
 - Project folder: [az-region-whatif](../projects/az-region-whatif/).
 - Architecture, authentication and availability-check flow: [project README](../projects/az-region-whatif/README.md).

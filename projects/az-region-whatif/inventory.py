@@ -280,7 +280,7 @@ class Inventory:
             region_source = "unresolved"
         unique = {}
         for item in self.services:
-            key = tuple(item[field] for field in ("service", "sku", "skuTier", "size", "location", "source", "kind", "platform"))
+            key = tuple(item[field] for field in ("service", "sku", "skuTier", "size", "location", "source", "kind", "platform", "zoneRedundant"))
             unique[key] = item
         return {
             "services": list(unique.values()), "warnings": self.warnings,
@@ -298,7 +298,11 @@ class Inventory:
         properties = properties if isinstance(properties, dict) else {}
         kind = evaluate(body.get("kind"))
         platform = None
+        zone_redundant = None
         if service.lower() == "microsoft.web/serverfarms":
+            zone_redundant = evaluate(properties.get("zoneRedundant")) if "zoneRedundant" in properties else None if external else False
+            if properties_unresolved or not isinstance(zone_redundant, bool):
+                zone_redundant = None
             reserved = evaluate(properties.get("reserved"))
             hyperv = evaluate(properties.get("hyperV", properties.get("isXenon")))
             unresolved = (
@@ -379,6 +383,7 @@ class Inventory:
                 "skuTier": tier if isinstance(tier, str) else None,
                 "size": size, "location": location if isinstance(location, str) else None,
                 "kind": kind if isinstance(kind, str) else None, "platform": platform,
+                "zoneRedundant": zone_redundant,
                 "source": source, "notes": notes,
             })
 
