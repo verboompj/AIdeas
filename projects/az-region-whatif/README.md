@@ -1,194 +1,155 @@
 # Azure Region Preflight
 
-A local web interface for subscription-targeted Azure validation of Bicep and ARM
-templates. Select a target region and up to two alternative candidates to compare.
-It does not deploy resources or automatically rank all Azure regions.
+A local web interface for checking **services, SKUs, compute sizes and locations**
+against Azure availability catalogues in a selected subscription. Compare a
+target region with up to two manually selected alternatives.
+
+**This is not deployment validation.** The app does not compile Bicep, restore
+modules, validate parameter correctness, require unrelated parameters or call
+`az deployment ... validate`. Missing tenant IDs, credentials, SSH keys and
+environment variables do not prevent an availability scan.
 
 ## Architecture and authentication
 
 The browser is the interface; a local Python backend reads the selected files
 and invokes Azure CLI. It reuses your **existing local `az login` session**.
-Authentication belongs to Azure CLI's cached profile, not to a particular
-terminal window. Credentials are not sent to or stored in the web interface.
+Authentication belongs to the cached CLI profile, not to a particular terminal.
+Credentials never enter the web interface.
 
-Run `az login` in your terminal if necessary, then click **Refresh connection**
-in the app. Select the target subscription and, for resource-group-scoped
-templates, an existing resource group.
-Every subscription-scoped request specifies the selected subscription. The app
-does not run `az login`, `az logout`, `az account clear` or `az account set`.
-It does not create a separate sign-in profile.
+Run `az login` in your terminal if necessary, then click **Refresh connection**.
+Choose the target subscription explicitly. Every subscription-scoped request
+specifies that subscription; the app never runs `az login`, `az logout`,
+`az account clear` or `az account set`.
 
-If you use a custom `AZURE_CONFIG_DIR`, start the app from the terminal with that
-environment variable set so it inherits the same profile. A cached account is
-not proof that access tokens remain usable; Azure requests still enforce expiry,
-permissions and Conditional Access. Avoid changing CLI identities while a
-validation is running.
+If you use `AZURE_CONFIG_DIR`, start the app from a terminal with that variable
+set. A cached account does not guarantee usable tokens or access: expiry,
+permissions and Conditional Access still apply. Avoid changing CLI identities
+while a check is running.
 
 ```text
 Local repository/file path OR uploaded files
                     |
-Select entry-point template and parameters
+Select entrypoint and optional parameter file
                     |
-Compile Bicep into ARM JSON
+Read only availability-related configuration
                     |
-Override the declared location parameter
+Show service / SKU / tier / size / configured location inventory
                     |
-Azure resource-provider validation against
-the selected subscription and deployment scope
+Infer target region; allow manual override
                     |
-Repeat for up to two selected alternative regions
+Query subscription-scoped Azure catalogues for each candidate region
                     |
-Compare verified checks, blockers and unknowns
+Report individual checks, evidence, blockers and unknowns
 ```
-
-"Exact validation" means validating the supplied configuration in the actual
-subscription context, not merely looking up a generic list of regional services.
-It does not mean every deployment-time condition can be verified. Hardcoded or
-unresolved resource locations must be flagged, provider validation coverage
-varies, and live allocation capacity cannot be guaranteed.
-
-The delivery sequence is:
-
-1. Establish trustworthy subscription-targeted validation and selected-region
-   comparison.
-2. Add deeper service-specific SKU and quota checks.
-3. Discover and rank alternative regions automatically, respecting user
-   constraints and identifying required configuration changes.
 
 ## Run
 
-Requires Python 3.11+ and Azure CLI 2.76.0+ on `PATH`. No Python or npm packages
-are required. Bicep inputs also require the Bicep compiler installed through
-`az bicep install`. Install prerequisites yourself; the application does not
-install dependencies or restore external Bicep modules.
-If compilation reports `BCP190`, restore the template's declared modules before
-retrying: `az bicep restore --file <entry-point.bicep>`. This downloads dependencies
-into the compiler cache; it does not deploy resources.
+Requires Python 3.11+ and Azure CLI on `PATH`. No Python/npm dependencies or Bicep
+compiler are needed.
 
 ```powershell
 Set-Location C:\github\AIdeas\projects\az-region-whatif
 python app.py
 ```
 
-Open `http://127.0.0.1:8765/`. Use `python app.py --port 8766` to choose another
-port. The server binds to loopback only; do not expose it through a proxy or tunnel.
-Only one app instance can listen on a given port. After code changes, stop and
-restart the backend; refreshing the page alone only reloads the frontend files.
+Open `http://127.0.0.1:8765/`. Use `python app.py --port 8766` for another port.
+The server binds only to loopback; do not expose it through a proxy or tunnel.
+Only one app instance can listen on a given port. Restart the backend after
+Python changes; a page refresh alone reloads only the frontend.
 
-1. Sign in through your terminal with `az login` if necessary, then click
-   **Refresh connection**. Starting the app never launches a sign-in flow.
-2. Select your subscription. Resource-group-scoped entry points also require an
-   **existing resource group**; subscription-scoped entry points do not.
-3. Inspect a local repository/folder/file path, or upload Bicep/ARM JSON files.
-   Directory uploads preserve paths for local Bicep modules.
-4. Choose the entry point, optional ARM JSON or `.bicepparam` parameter file, and the template's
-   string location parameter (default: `location`).
-5. The target region is filled from the selected parameter file. If that file
-   omits the location parameter, the template's default is used. Change the
-   dropdown for a **manual override**, or click **Use configuration region** to
-   restore the detected value. Select up to two distinct comparison regions.
-6. Run validation. Expand each result to see Azure errors or validation context.
+1. Refresh the existing Azure CLI connection and select a subscription.
+2. Inspect a local repository/folder/file path, or upload files/a directory.
+3. Choose an entrypoint and optional `.bicepparam` or ARM JSON parameter file.
+   The inventory is available without signing in to Azure.
+4. The target region comes from the parameter file, or the template default
+   when omitted. Change the dropdown to override it, or use **Use configuration
+   region** to restore it. An unresolved configured region requires a manual
+   target, not values for unrelated parameters.
+5. Optionally select two distinct alternatives, then **Check region availability**.
+   Expand results for per-service checks and evidence.
 
-The region override changes the chosen template parameter, **not** the resource
-group's metadata location. Fixed-location and unresolved location expressions
-are called out rather than treated as verified regional placement.
-
-Region preview reads ARM parameter values and simple literal `.bicepparam`
-assignments. For a directly bound Bicep parameter file with no location
-assignment or inheritance, it can read the template default without resolving
-unrelated environment inputs. Other expressions require native parameter
-compilation. Unresolved regions are reported explicitly and require a manual
-selection; the app never guesses a fallback region. A region preview is not a
-successful deployment validation: all required inputs still have to compile.
-Changing the template, parameter file or location parameter resets the region
-to the new configuration. A manual selection made during an in-flight lookup
-is preserved. Comparisons override only the location value, not other parameters
-or the files on disk.
+Region inference defaults to the field name `location`, configurable in the
+advanced settings. The parameter need not exist to run a manual-target check.
+Comparisons query the selected candidate, even when the configured location is
+fixed or unknown. They do **not** rewrite or prove the relocation of the
+template. Files on disk are never changed.
 
 ## What is actually checked?
 
-The app compiles Bicep to ARM JSON, overrides the chosen location parameter for
-each candidate, and calls:
+| Attribute | Evidence | Limits |
+| --- | --- | --- |
+| Service region | `az provider show --namespace ... --subscription ...`, resource-type locations | Empty metadata is unknown. A globally listed service is allowed. |
+| Compute size | `az vm list-skus --location ... --size ... --resource-type virtualMachines --all --subscription ...` | Exact name match, subscription/location restrictions. Zone restrictions remain unknown. Also checks VM sizes declared for AKS pools; not AKS-specific eligibility. |
+| Storage SKU | Subscription-specific `Microsoft.Storage/skus` REST API | Matches storage-account SKU and region. Unresolved restrictions or incomplete responses remain unknown. |
+| Other service SKUs | Extracted and shown | No SKU-specific adapter yet; explicitly unknown rather than verified by service presence. |
 
-```powershell
-az deployment group validate --subscription <id> --resource-group <existing-group> `
-  --template-file <compiled-template> --parameters @<candidate-parameters> `
-  --validation-level Provider --no-prompt true
-```
+Azure locations are also fetched using an explicit-subscription ARM REST request.
+Catalogue responses and failures are cached within a comparison job.
 
-For a subscription-scoped template, it instead calls `az deployment sub validate`
-with the explicit subscription and candidate `--location` for deployment metadata.
-The compiled ARM schema determines the actual validation scope.
+- **Passed:** queried catalogues support the attributes that were checked.
+- **Blocked:** a service, SKU or size is not listed, or a supported check found
+  an applicable subscription/location restriction.
+- **Unknown:** a relevant expression, module expansion, catalogue or permission
+  could not be resolved. Other checks still run; request errors are shown.
 
-- `.bicepparam` files are discovered recursively, including environment folders.
-  The app compiles them with `az bicep build-params --stdout --no-restore`,
-  checks that the referenced template matches the selected entry point, and uses
-  their compiled values before overriding the location for each candidate.
-- Trusted local `.bicepparam` files may use `readEnvironmentVariable`. Start the
-  app from a terminal with the required variables already set; it cannot inherit
-  variables added to a different or already-running terminal later. Missing
-  variables produce compiler errors, not guessed defaults.
-- **Provider** requests Azure resource-provider validation and deployment write
-  permission checks.
-- **ProviderNoRbac** requests provider validation without checking deployment
-  write permissions. A successful result does not establish that you can deploy.
-- A **passed** result means Azure's provider validation passed and the inspected
-  location expressions resolved to the requested region or `global`.
-- **Unknown** includes unverified regional placement and checks that could not
-  complete. **Blocked** means Azure returned a recognized validation rejection.
-- Azure's raw successful response is not returned because it can contain template
-  and parameter data; error details and non-secret validation context are shown.
+There is **no** deployment, parameter, template correctness, RBAC, policy, quota,
+runtime, cost or live-capacity validation. Catalogues do not reserve resources
+or guarantee allocation. Alternatives are manual comparisons, not automatic
+recommendations. This deliberately replaces the earlier provider-preflight flow.
 
-**This is provider preflight, not a universal feasibility guarantee.** Provider
-coverage varies. There is no independent SKU catalogue, aggregate quota analysis,
-runtime check, latency/cost scoring or automatic alternative recommendation yet.
-Azure validation never reserves capacity; a deployment can still fail later.
-Linked templates, unsupported expressions and cross-scope module placement are
-not certified. Resource-group and subscription entry points are supported;
-management-group and tenant entry points are not.
+## Input extraction and limitations
 
-## Input and local data
+- Bicep/ARM JSON templates, `.bicepparam` and ARM JSON parameter files.
+  Terraform is not supported.
+- A non-executing reader follows local Bicep modules within the selected source.
+  It resolves simple literals, parameter/variable references, object properties
+  and simple pool loops. Unknown expressions remain unknown.
+- A bounded set of AVM resource-module references is recognized from their
+  declared inputs. No external module is fetched, restored or executed.
+  Unexpanded internals/defaults are explicitly unknown.
+- Existing-resource references and authorization/resource-group bookkeeping
+  are not treated as new regional service requirements.
+- Conditions are not evaluated; declared conditional resources can appear in
+  the inventory. This is not a full Bicep/ARM language interpreter.
+  Linked ARM templates are not fetched. Unsupported/missing module expansion
+  is reported; a partial inventory is not a complete architecture certification.
+- Environment-variable, secret and file-loading functions are never executed.
+  If such an expression determines a SKU or size, only that availability field
+  remains unknown. Unrelated missing/incorrect parameter values are ignored.
+- ARM inputs must be readable JSON. Unreadable files are reported as source
+  errors, not deployment-parameter errors.
 
-- Bicep and ARM `.json` templates; ARM JSON and `.bicepparam` deployment parameter files.
-- Terraform inputs are not supported in this release.
-- Upload limits: 500 files and a 12 MiB JSON request (including encoding overhead).
-  Local directory discovery also limits candidate files to 500 and ignores Git,
-  Terraform, node modules and virtual-environment directories.
-- Use trusted local repositories. Bicep compilation can read referenced files.
-  External Bicep modules must already be restored. Uploaded Bicep is more
-  restrictive: file-loading functions, environment-variable/secret reads,
-  imports/extensions, and references outside the upload are rejected. Conservative checks can also reject these
-  words in comments; use a trusted local path in that case.
-- Uploaded files and generated validation inputs live in a temporary directory,
-  removed on normal shutdown. They can contain secrets: do not use a shared OS
-  login or shared machine for sensitive templates. Abrupt termination can leave
-  temporary files behind.
-- Credentials remain managed by your existing Azure CLI profile and, where
-  applicable, the Windows authentication broker. The app does not copy them into
-  a separate profile or change the default subscription. There is deliberately
-  no web sign-out button: signing out in your terminal affects the shared profile.
-- Templates and parameters are sent to **Azure** for validation. No external AI
-  service receives them. CLI warnings/errors can contain resource names; treat
-  reports accordingly.
-- API requests require an in-memory session token and same-origin/host checks.
-  Tokens are not stored in browser storage. Only one validation runs at a time.
+## Local data and safety
+
+Templates and parameter files **stay local**. Only service, SKU/size, region and
+subscription identifiers are sent to Azure catalogue APIs; no template or
+parameter payload is submitted.
+
+Uploads are copied into an app-owned temporary directory, removed on normal
+shutdown. Abrupt termination may leave temporary files. Sources can still
+contain secrets: avoid sensitive uploads on shared machines or OS accounts.
+Limits are 500 matching files and a 12 MiB JSON request including encoding
+overhead. Local discovery also limits candidates to 500 and ignores Git,
+Terraform, node modules and virtual-environment directories.
+
+Credentials remain managed by the existing Azure CLI profile and Windows broker
+where applicable. There is deliberately no web sign-out button because it would
+affect the shared profile. The app does not change the default subscription.
+
+API calls require an in-memory session token and same-origin/host checks.
+Tokens are not stored in browser storage. Only one availability job runs at a
+time. Results and CLI errors can contain identifiers; treat them accordingly.
 
 ## Sign-in blocked by Conditional Access
 
-Error `AADSTS53003` means Microsoft Entra Conditional Access blocked access.
-It is not proof of an incorrect password or a subscription selection problem.
-The specific policy must be identified in the tenant's failed sign-in logs.
+`AADSTS53003` means Microsoft Entra Conditional Access blocked access, not
+necessarily that the password or subscription is wrong. Sign in through your
+terminal using your organization's approved Azure CLI procedure. The app never
+initiates device-code or interactive login.
 
-Authenticate through your terminal using your organization's approved Azure CLI
-sign-in procedure. Standard `az login` uses WAM by default on supported Windows
-versions; WAM supports Conditional Access and device-aware authentication.
-Device-code authentication can be restricted by organizational policies.
-The app does not initiate either flow.
-
-If standard interactive sign-in is also blocked, ask your administrator to
-review the error's request ID, correlation ID and timestamp in the sign-in logs.
-The app does not weaken policies, change device settings or automatically retry
-alternative authentication methods.
+If sign-in remains blocked, ask your administrator to review the request ID,
+correlation ID and timestamp in the failed sign-in logs. The app does not
+weaken policies or automatically try alternative authentication methods.
 
 ## Tests
 
@@ -197,14 +158,7 @@ python -m unittest discover -s tests -v
 node --check static\app.js
 ```
 
-Tests use a fake Azure CLI: they do not sign in, access a subscription or deploy
-resources. A real subscription-targeted end-to-end check requires your existing
-Azure CLI sign-in and chosen template.
+Tests use a fake CLI and reject unexpected commands, including compilation and
+deployment validation. They do not authenticate, access Azure or deploy.
 
-## Background
-
-- [Original idea](../../ideas/az%20region%20whatif.md)
-- [Azure provider preflight](https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/deploy-preflight)
-- [Validation levels](https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/deploy-what-if)
-- [Azure CLI interactive sign-in and WAM](https://learn.microsoft.com/en-us/cli/azure/authenticate-azure-cli-interactively)
-- [Azure Region Selection Toolkit](https://github.com/Azure/AzRegionSelection)
+Original concept and decisions: [idea](../../ideas/az%20region%20whatif.md).

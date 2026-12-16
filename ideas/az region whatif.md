@@ -18,13 +18,15 @@ Is this something that already exists ? why not ? whats the best interface ?
 
 - Build a local web application: a browser-based interface backed by a local process.
 - Accept a local repository/folder path or uploaded infrastructure files and parameters.
-- Support ARM JSON and native `.bicepparam` parameter files; derive resource-group or subscription validation scope from the template.
+- Support ARM JSON and `.bicepparam` parameter files as non-executing sources of availability inputs; no template compilation or deployment scope is required.
 - Default the target region from the selected parameter file, or the template default when omitted. Allow a manual region override without modifying the source files.
 - Require Azure sign-in and explicit selection of the target subscription for subscription-aware validation.
 - Reuse the existing local Azure CLI sign-in (`az login`); inherit `AZURE_CONFIG_DIR` when configured. The app must not change the default subscription or sign out the shared CLI profile.
-- Validate the actual supplied configuration against Azure APIs and resource-provider preflight checks, rather than relying only on a generic regional service catalogue.
-- Assess the preferred region and suggest up to two alternatives, clearly identifying any required configuration changes.
+- Focus on services, SKUs/tiers, compute sizes and locations. Do not validate template correctness, missing parameters or unrelated parameter values. Missing environment variables must not block an availability scan.
+- Query Azure availability catalogues in the selected subscription: provider regional metadata, Compute sizes/restrictions and Storage SKUs initially. Unsupported SKU catalogues and unexpanded module internals remain explicitly unknown.
+- Do not execute environment/secret/file-loading functions or restore external modules. Templates and parameter payloads stay local; only availability identifiers are queried against Azure.
+- Assess the preferred region and compare up to two manually selected alternatives. Automatic recommendations remain a future step; comparisons do not rewrite or certify relocation of the template.
 - Show verified checks, blockers, warnings and unknowns separately, with evidence and timestamps. Unsupported or unresolved checks must not be reported as passed.
-- Validation cannot guarantee live allocation capacity or reserve resources; make this limitation explicit.
+- Catalogue checks do not validate deployment readiness, permissions, policy or quota, and cannot guarantee live allocation capacity or reserve resources; make these limitations explicit.
 - Project folder: [az-region-whatif](../projects/az-region-whatif/).
-- Architecture, authentication and validation flow: [project README](../projects/az-region-whatif/README.md).
+- Architecture, authentication and availability-check flow: [project README](../projects/az-region-whatif/README.md).

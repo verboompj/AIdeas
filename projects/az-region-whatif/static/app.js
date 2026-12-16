@@ -5,8 +5,8 @@
   const token = document.querySelector('meta[name="session-token"]').content;
   const state = {
     status: null, authBusy: false, authVersion: 0,
-    subscriptionsLoading: false, scopeLoading: false, scopeVersion: 0,
-    sourceId: null, sourceBusy: false, sourceVersion: 0, templateScopes: {},
+    subscriptionsLoading: false, subscriptionsVersion: 0, locationsLoading: false, locationsVersion: 0,
+    sourceId: null, sourceBusy: false, sourceVersion: 0, inventoryReady: false,
     regionVersion: 0, regionTimer: null, regionBusy: false, configuredRegion: null,
     configuredSource: "", regionError: "", regionManual: false, overrideRegion: "",
     jobId: null, jobBusy: false, jobVersion: 0, jobTimer: null, run: null
@@ -60,10 +60,6 @@
     element.hidden = !element.childElementCount;
   }
 
-  function templateScope() {
-    return state.templateScopes[$("template").value] || "resourceGroup";
-  }
-
   function applyConfiguredRegion() {
     const desired = state.regionManual ? state.overrideRegion : state.configuredRegion;
     const offered = Array.from($("region").options).some((option) => option.value === desired);
@@ -73,46 +69,99 @@
   function regionHint() {
     $("use-configured-region").disabled = state.regionBusy || !state.configuredRegion;
     if (state.regionManual) {
-      return `Manual override: ${state.overrideRegion || "choose a region"}.${state.configuredRegion ? ` Configuration: ${state.configuredRegion}.` : ""}${state.regionError ? ` Configuration lookup failed: ${state.regionError}` : ""}`;
+      const configuration = state.regionBusy ? " Reading the configured region…"
+        : state.regionError ? " Unable to infer a configured region because inventory could not be read."
+          : state.configuredRegion ? ` Configuration: ${state.configuredRegion}.`
+            : state.inventoryReady ? " Unable to infer a configured region from these inputs." : "";
+      return `Manual override: ${state.overrideRegion || "choose a region"}.${configuration}`;
     }
     if (state.regionBusy) return "Reading the configured region… You can still choose a manual override.";
-    if (state.regionError) return `Could not read the configured region: ${state.regionError} Choose a manual override.`;
+    if (state.regionError) return "Unable to infer a configured region because inventory could not be read. Choose a target region manually; see the inventory error.";
+    if (state.inventoryReady && !state.configuredRegion) return "Unable to infer a configured region from these inputs. Choose a target region manually; this does not invalidate source inspection.";
     if (!state.configuredRegion) return "Choose a template and parameter file to read the configured region, or select a manual override.";
-    const source = state.configuredSource === "parameterFile" ? "parameter file" : "template default (parameter omitted)";
+    const source = state.configuredSource === "parameterFile" ? "parameter file" : "template default";
     const unavailable = $("region").options.length > 1 && !$("region").value
       ? " This region is not offered in the selected subscription; choose an override." : "";
     return `From ${source}: ${state.configuredRegion}.${unavailable}`;
   }
 
-  async function detectConfiguredRegion() {
+  function clearInventory(resetManual = false) {
     clearTimeout(state.regionTimer);
-    const version = ++state.regionVersion;
+    state.regionVersion++;
+    state.regionBusy = false;
+    state.inventoryReady = false;
     state.configuredRegion = null;
     state.configuredSource = "";
     state.regionError = "";
-    state.regionManual = false;
-    state.overrideRegion = "";
-    $("region").value = "";
-    if (!state.sourceId || !$("template").value || !$("location-parameter").value.trim()) {
-      state.regionBusy = false;
+    if (resetManual) {
+      state.regionManual = false;
+      state.overrideRegion = "";
+    }
+    applyConfiguredRegion();
+    $("inventory-services").replaceChildren();
+    $("inventory-table-container").hidden = true;
+    $("inventory-status").textContent = "Choose a template to list its services, SKUs, sizes and configured locations.";
+    message("inventory-error", "");
+    warnings($("inventory-warnings"), []);
+  }
+
+  function renderInventory(inventory) {
+    const services = inventory.services || [];
+    const body = $("inventory-services");
+    body.replaceChildren();
+    for (const service of services) {
+      const row = node("tr");
+      for (const key of ["service", "sku", "size", "location", "source"]) {
+        const cell = node(key === "service" ? "th" : "td", "", key === "sku" ? skuLabel(service) : inventoryValue(service[key]));
+        if (key === "service") cell.scope = "row";
+        row.append(cell);
+      }
+      body.append(row);
+      if (service.notes?.length) {
+        const notesRow = node("tr", "inventory-notes");
+        const cell = node("td");
+        cell.colSpan = 5;
+        const list = node("ul");
+        warnings(list, service.notes);
+        cell.append(list);
+        notesRow.append(cell);
+        body.append(notesRow);
+      }
+    }
+    $("inventory-table-container").hidden = !services.length;
+    $("inventory-status").textContent = services.length
+      ? `${services.length} service${services.length === 1 ? "" : "s"} found. Values below are configured locations, not the comparison target. Missing or unresolved values remain unknown.`
+      : "No services could be inventoried from these inputs. Availability remains unknown; review any notes or select another entrypoint.";
+    warnings($("inventory-warnings"), inventory.warnings);
+  }
+
+  async function loadInventory() {
+    clearInventory();
+    const version = state.regionVersion;
+    if (!state.sourceId || !$("template").value) {
       updateControls();
       return;
     }
     state.regionBusy = true;
+    $("inventory-status").textContent = "Reading service, SKU, size and location inputs without executing source…";
     updateControls();
     try {
-      const result = await api("/api/configuration-region", {
+      const result = await api("/api/inventory", {
         sourceId: state.sourceId, template: $("template").value,
         parametersFile: $("parameters").value || null,
-        locationParameter: $("location-parameter").value.trim()
+        locationParameter: $("location-parameter").value.trim() || "location"
       });
       if (version !== state.regionVersion) return;
-      state.configuredRegion = result.region;
-      state.configuredSource = result.source;
+      state.inventoryReady = true;
+      state.configuredRegion = result.region || null;
+      state.configuredSource = result.regionSource;
+      renderInventory(result);
       applyConfiguredRegion();
     } catch (error) {
       if (version !== state.regionVersion) return;
       state.regionError = error.message;
+      message("inventory-error", error.message);
+      $("inventory-status").textContent = "Inventory could not be read. Choose a target region manually to try catalogue checks, or adjust the source and retry.";
     } finally {
       if (version === state.regionVersion) {
         state.regionBusy = false;
@@ -121,21 +170,18 @@
     }
   }
 
-  function validationIssue() {
+  function checkIssue() {
     if (!state.status?.signedIn) return "Run az login in a terminal on this machine, then refresh the connection.";
     if (state.authBusy) return "Wait for the connection check to finish.";
     if (!state.sourceId || !$("template").value) return "Inspect a source and choose a template entrypoint.";
     if (state.sourceBusy) return "Wait for source inspection to finish.";
-    if (state.subscriptionsLoading || state.scopeLoading) return "Wait for the Azure scope to load.";
+    if (state.subscriptionsLoading || state.locationsLoading) return "Wait for Azure subscriptions and regions to load.";
     if (state.regionBusy && !state.regionManual) return "Reading the configured region, or choose a manual override.";
     if (!$("subscription").value) return "Choose a target subscription.";
-    if (!["resourceGroup", "subscription"].includes(templateScope())) return "This template's deployment scope is not supported.";
-    if (templateScope() === "resourceGroup" && !$("resource-group").value) return "Choose an existing resource group.";
     if (!$("region").value) return "Choose a target region.";
     const regions = regionIds.map((id) => $(id).value).filter(Boolean);
     if (new Set(regions).size !== regions.length) return "Choose distinct target and alternative regions.";
-    if (!$("location-parameter").value.trim()) return "Enter the template's location parameter name.";
-    if (state.jobBusy) return "Preflight is running. Results update automatically.";
+    if (state.jobBusy) return "Catalogue checks are running. Results update automatically.";
     return "";
   }
 
@@ -149,28 +195,24 @@
     $("upload-folder").disabled = state.sourceBusy;
     $("template").disabled = !state.sourceId || state.sourceBusy;
     $("parameters").disabled = !state.sourceId || state.sourceBusy;
-    const scopeLocked = !status?.signedIn || authLocked || state.scopeLoading || !$("subscription").value;
-    $("resource-group").disabled = scopeLocked || templateScope() !== "resourceGroup" || $("resource-group").options.length < 2;
-    $("template-scope").textContent = templateScope() === "subscription"
-      ? "Subscription-scoped template: no existing resource group is required. Validation uses az deployment sub validate."
-      : "Resource-group-scoped templates require an existing resource group.";
+    const locationsLocked = !status?.signedIn || authLocked || state.subscriptionsLoading || state.locationsLoading || !$("subscription").value;
     $("region-origin").textContent = regionHint();
-    regionIds.forEach((id) => { $(id).disabled = scopeLocked || $(id).options.length < 2; });
-    const issue = validationIssue();
-    $("validation-hint").textContent = issue || "Ready. Azure will receive your supplied template and parameters.";
-    $("validate").disabled = Boolean(issue);
-    $("validate").textContent = state.jobBusy ? "Checking regions…" : "Run region preflight →";
+    $("inventory-panel").setAttribute("aria-busy", String(state.regionBusy));
+    regionIds.forEach((id) => { $(id).disabled = locationsLocked || $(id).options.length < 2; });
+    const issue = checkIssue();
+    $("check-hint").textContent = issue || "Ready. Only service/SKU and region identifiers are queried; source files stay local.";
+    $("check-regions").disabled = Boolean(issue);
+    $("check-regions").textContent = state.jobBusy ? "Checking regions…" : "Check region availability →";
     $("results-panel").setAttribute("aria-busy", String(state.jobBusy));
   }
 
-  function clearScope() {
-    state.scopeVersion++;
-    state.scopeLoading = false;
-    options("resource-group", "Choose a subscription first", []);
+  function clearLocations() {
+    state.locationsVersion++;
+    state.locationsLoading = false;
     options("region", "Choose a subscription first", []);
     options("alternative-one", "None", []);
     options("alternative-two", "None", []);
-    message("scope-error", "");
+    message("locations-error", "");
   }
 
   function stopJob() {
@@ -182,25 +224,25 @@
   }
 
   async function loadSubscriptions() {
-    const version = ++state.scopeVersion;
+    const version = ++state.subscriptionsVersion;
     state.subscriptionsLoading = true;
     options("subscription", "Loading subscriptions…", []);
     message("subscription-error", "");
     updateControls();
     try {
       const data = await api("/api/subscriptions");
-      if (version !== state.scopeVersion) return;
+      if (version !== state.subscriptionsVersion) return;
       const subscriptions = data.subscriptions || [];
       options("subscription", subscriptions.length ? "Choose a subscription" : "No subscriptions available", subscriptions.map((sub) => [
         sub.id, `${sub.name} · ${sub.id}${sub.state && sub.state !== "Enabled" ? ` (${sub.state})` : ""}`
       ]));
       if (!subscriptions.length) message("subscription-error", "No subscriptions were returned. Confirm this account has Azure access, then refresh the connection.");
     } catch (error) {
-      if (version !== state.scopeVersion) return;
+      if (version !== state.subscriptionsVersion) return;
       options("subscription", "Could not load subscriptions", []);
       message("subscription-error", error.message);
     } finally {
-      if (version === state.scopeVersion) {
+      if (version === state.subscriptionsVersion) {
         state.subscriptionsLoading = false;
         updateControls();
       }
@@ -225,7 +267,8 @@
         stopJob();
         $("job-status").textContent = "Connection changed. Run a new preflight for the current account.";
       }
-      clearScope();
+      clearLocations();
+      state.subscriptionsVersion++;
       state.subscriptionsLoading = false;
       options("subscription", "Run az login, then refresh connection", []);
       if (status.signedIn) void loadSubscriptions();
@@ -256,58 +299,40 @@
     }
   }
 
-  async function loadScope() {
-    clearScope();
+  async function loadLocations() {
+    clearLocations();
     const subscription = $("subscription").value;
     if (!subscription) { updateControls(); return; }
-    const version = state.scopeVersion;
-    state.scopeLoading = true;
-    options("resource-group", "Loading resource groups…", []);
+    const version = state.locationsVersion;
+    state.locationsLoading = true;
     options("region", "Loading regions…", []);
     updateControls();
     const query = `?subscription=${encodeURIComponent(subscription)}`;
-    const [groups, locations] = await Promise.allSettled([
-      api(`/api/resource-groups${query}`), api(`/api/locations${query}`)
-    ]);
-    if (version !== state.scopeVersion) return;
-    const errors = [];
-    if (groups.status === "fulfilled") {
-      const list = groups.value.resourceGroups || [];
-      options("resource-group", list.length ? "Choose an existing resource group" : "No resource groups available", list.map((group) => [group.name, `${group.name} · ${group.location}`]));
-      if (!list.length) errors.push("This subscription has no existing resource groups. These are required only for resource-group-scoped templates.");
-    } else {
-      options("resource-group", "Could not load resource groups", []);
-      errors.push(groups.reason.message);
-    }
-    if (locations.status === "fulfilled") {
-      const list = (locations.value.locations || []).map((location) => [location.name, `${location.displayName} (${location.name})`]);
+    try {
+      const data = await api(`/api/locations${query}`);
+      if (version !== state.locationsVersion) return;
+      const list = (data.locations || []).map((location) => [location.name, `${location.displayName} (${location.name})`]);
       options("region", list.length ? "Choose a target region" : "No regions available", list);
       options("alternative-one", "None", list);
       options("alternative-two", "None", list);
       applyConfiguredRegion();
-      if (!list.length) errors.push("No regions were returned for this subscription.");
-    } else {
+      if (!list.length) message("locations-error", "No regions were returned for this subscription. Select another subscription or refresh the connection.");
+    } catch (error) {
+      if (version !== state.locationsVersion) return;
       options("region", "Could not load regions", []);
-      errors.push(locations.reason.message);
+      message("locations-error", `${error.message} Select the subscription again or refresh the connection to retry.`);
+    } finally {
+      if (version === state.locationsVersion) {
+        state.locationsLoading = false;
+        updateControls();
+      }
     }
-    message("scope-error", errors.length ? `${errors.join("\n")} Select the subscription again or refresh the connection to retry.` : "");
-    state.scopeLoading = false;
-    updateControls();
   }
 
   function resetSource() {
     state.sourceVersion++;
     state.sourceId = null;
-    state.templateScopes = {};
-    clearTimeout(state.regionTimer);
-    state.regionVersion++;
-    state.regionBusy = false;
-    state.configuredRegion = null;
-    state.configuredSource = "";
-    state.regionError = "";
-    state.regionManual = false;
-    state.overrideRegion = "";
-    $("region").value = "";
+    clearInventory(true);
     options("template", "Inspect a source first", []);
     options("parameters", "No parameter file", []);
     warnings($("source-warnings"), []);
@@ -330,13 +355,12 @@
       warnings($("source-warnings"), [...(data.warnings || []), ...(skipped ? [`Skipped ${skipped} file(s) other than .bicep, .bicepparam and .json. Terraform is not supported.`] : [])]);
       if (!data.sourceId || !templates.length) throw new Error("No supported template entrypoints were found. Choose a Bicep or ARM JSON source.");
       state.sourceId = data.sourceId;
-      state.templateScopes = data.templateScopes || {};
       options("template", "Choose a template entrypoint", templates.map((path) => [path, path]));
       if (templates.length === 1) $("template").value = templates[0];
       else if (templates.includes("main.bicep")) $("template").value = "main.bicep";
       options("parameters", "No parameter file", (data.parameterFiles || []).map((path) => [path, path]));
       $("source-status").textContent = `${templates.length} template${templates.length === 1 ? "" : "s"} found in ${label}.`;
-      void detectConfiguredRegion();
+      void loadInventory();
     } catch (error) {
       if (version !== state.sourceVersion) return;
       message("source-error", error.message);
@@ -381,28 +405,93 @@
     return element;
   }
 
+  function inventoryValue(value) {
+    return value === null || value === undefined || value === "" ? "Not specified / unresolved" : String(value);
+  }
+
+  function skuLabel(service) {
+    const name = inventoryValue(service.sku);
+    return service.skuTier ? `${name} (${service.skuTier} tier)` : name;
+  }
+
+  function statusKind(status) {
+    return ["passed", "blocked"].includes(status) ? status : "unknown";
+  }
+
+  function statusBadge(status) {
+    const kind = statusKind(status);
+    return node("span", `result-badge ${kind}`, kind === "passed" ? "PASS" : kind === "blocked" ? "BLOCKED" : "UNKNOWN");
+  }
+
+  function serviceResults(services) {
+    const section = node("section", "service-results");
+    section.append(node("h4", "", "Service availability"));
+    if (!services?.length) {
+      section.append(node("p", "hint", "No service-level catalogue checks were returned. Availability for unreported attributes remains unknown."));
+      return section;
+    }
+    const list = node("ul", "service-list");
+    for (const service of services) {
+      const item = node("li", "service-item");
+      const heading = node("div", "card-heading");
+      heading.append(node("h5", "", inventoryValue(service.service)), statusBadge(service.status));
+      item.append(heading);
+      const attributes = node("dl", "service-attributes");
+      for (const [label, value] of [
+        ["SKU", skuLabel(service)], ["Size", service.size],
+        ["Configured location", service.location], ["Source", service.source]
+      ]) {
+        const row = node("div");
+        row.append(node("dt", "", label), node("dd", "", inventoryValue(value)));
+        attributes.append(row);
+      }
+      item.append(attributes);
+      const notes = node("ul", "warnings service-notes");
+      warnings(notes, service.notes);
+      item.append(notes);
+      const checks = node("ul", "catalogue-checks");
+      for (const check of service.checks || []) {
+        const checkItem = node("li");
+        const checkHeading = node("div", "card-heading");
+        const label = { service: "Service", sku: "SKU", size: "Size", inventory: "Inventory" }[check.kind] || "Availability";
+        checkHeading.append(node("strong", "", label), statusBadge(check.status));
+        checkItem.append(checkHeading, node("p", "check-message", check.message || "No explanation was returned."));
+        const evidence = check.evidence;
+        const evidenceText = evidence === null || evidence === undefined || evidence === ""
+          ? "Not reported" : typeof evidence === "string" ? evidence : JSON.stringify(evidence);
+        checkItem.append(node("p", "check-evidence", `Evidence: ${evidenceText}`));
+        checks.append(checkItem);
+      }
+      if (!checks.childElementCount) item.append(node("p", "hint", "No catalogue evidence was returned for this service. Availability remains unknown."));
+      else item.append(checks);
+      list.append(item);
+    }
+    section.append(list);
+    return section;
+  }
+
   function renderResults(results) {
     $("results").replaceChildren();
     $("results-empty").hidden = results.length > 0;
     for (const result of results) {
-      const kind = ["passed", "blocked"].includes(result.status) ? result.status : "unknown";
+      const kind = statusKind(result.status);
       const card = node("article", `region-card ${kind}`);
       const heading = node("div", "card-heading");
       const title = node("div");
       title.append(node("span", "region-role", result.region === state.run?.region ? "Target region" : "Chosen alternative"), node("h3", "", result.region));
-      heading.append(title, node("span", `result-badge ${kind}`, kind === "passed" ? "PASS" : kind === "blocked" ? "BLOCKED" : "UNKNOWN"));
+      heading.append(title, statusBadge(result.status));
       card.append(heading, node("p", "region-summary", result.summary || "No summary was returned."));
-      if (kind === "passed") card.append(node("p", "result-disclaimer", "Provider checks passed. Deployment success and live allocation are not guaranteed."));
+      if (kind === "passed") card.append(node("p", "result-disclaimer", "Queried availability catalogues support the checked attributes. This is not deployment readiness or a live capacity guarantee."));
       const coverage = node("dl", "coverage");
       for (const [label, value] of [
-        ["Provider checks", result.coverage?.providerValidation || "Not reported"],
-        ["Live capacity", result.coverage?.liveCapacity || "Not guaranteed"]
+        ["Catalogue", result.coverage?.catalogue || "Not reported"],
+        ["Live capacity", result.coverage?.liveCapacity || "Not checked"]
       ]) {
         const row = node("div");
         row.append(node("dt", "", label), node("dd", "", value));
         coverage.append(row);
       }
-      card.append(coverage);
+      card.append(coverage, serviceResults(result.details?.services));
       const list = node("ul", "warnings");
       warnings(list, result.warnings);
       card.append(list);
@@ -412,7 +501,7 @@
         const details = node("details");
         const pre = node("pre", "", JSON.stringify(result.details, null, 2));
         pre.tabIndex = 0;
-        details.append(node("summary", "", "View validation details"), pre);
+        details.append(node("summary", "", "View raw catalogue details"), pre);
         card.append(details);
       }
       $("results").append(card);
@@ -425,15 +514,15 @@
       const job = await api(`/api/jobs/${encodeURIComponent(state.jobId)}`);
       if (version !== state.jobVersion) return;
       renderResults(job.results || []);
-      message("job-error", job.status === "failed" ? job.error || "Validation failed. Review the inputs and try again." : "");
+      message("job-error", job.status === "failed" ? job.error || "Catalogue checks failed. Review the error and try again." : "");
       $("retry-job").hidden = true;
       if (job.status === "running") {
         $("job-status").textContent = `Checking ${state.run.regions.length} region(s). You can leave this page open for updates.`;
         state.jobTimer = setTimeout(() => { void pollJob(version); }, 1800);
       } else {
         state.jobBusy = false;
-        $("job-status").textContent = job.status === "completed" ? "Preflight complete. Results apply to the scope below, not any subsequent input changes." : "Preflight failed.";
-        if (job.status !== "completed" && job.status !== "failed") message("job-error", "The server returned an unrecognized job status. Run a new preflight.");
+        $("job-status").textContent = job.status === "completed" ? "Catalogue checks complete. Results apply to the input snapshot below, not subsequent input changes." : "Catalogue checks failed.";
+        if (job.status !== "completed" && job.status !== "failed") message("job-error", "The server returned an unrecognized job status. Run a new check.");
       }
     } catch (error) {
       if (version !== state.jobVersion) return;
@@ -445,8 +534,8 @@
     updateControls();
   }
 
-  async function validate() {
-    if (validationIssue()) return;
+  async function checkRegions() {
+    if (checkIssue()) return;
     stopJob();
     const version = state.jobVersion;
     state.jobBusy = true;
@@ -454,33 +543,31 @@
       sourceId: state.sourceId, template: $("template").value,
       parametersFile: $("parameters").value || null,
       subscription: $("subscription").value,
-      resourceGroup: templateScope() === "resourceGroup" ? $("resource-group").value : null,
       region: $("region").value,
       alternatives: [$("alternative-one").value, $("alternative-two").value].filter(Boolean),
-      locationParameter: $("location-parameter").value.trim(),
-      validationLevel: $("validation-level").value
+      locationParameter: $("location-parameter").value.trim() || "location"
     };
     state.run = { ...payload, regions: [payload.region, ...payload.alternatives] };
     $("results").replaceChildren();
     $("results-empty").hidden = true;
-    const scope = node("p", "hint", `Scope: ${payload.subscription}${payload.resourceGroup ? ` / ${payload.resourceGroup}` : " (subscription)"} · ${payload.template} · parameters: ${payload.parametersFile || "none"} · location parameter: ${payload.locationParameter} · ${payload.validationLevel} · regions: ${state.run.regions.join(", ")}`);
-    scope.id = "run-scope";
-    $("run-scope")?.remove();
-    $("results").before(scope);
+    const context = node("p", "hint", `Checked inputs: ${payload.subscription} · ${payload.template} · parameters: ${payload.parametersFile || "none"} · location parameter: ${payload.locationParameter} · regions: ${state.run.regions.join(", ")}`);
+    context.id = "run-context";
+    $("run-context")?.remove();
+    $("results").before(context);
     message("job-error", "");
-    $("job-status").textContent = "Starting provider validation…";
+    $("job-status").textContent = "Starting service, SKU and size catalogue checks…";
     updateControls();
     try {
-      const job = await api("/api/validate", payload);
+      const job = await api("/api/check", payload);
       if (version !== state.jobVersion) return;
-      if (!job.jobId) throw new Error("The server did not return a job ID. Retry the preflight.");
+      if (!job.jobId) throw new Error("The server did not return a job ID. Retry the check.");
       state.jobId = job.jobId;
       await pollJob(version);
     } catch (error) {
       if (version !== state.jobVersion) return;
       state.jobBusy = false;
       message("job-error", error.message);
-      $("job-status").textContent = "Could not start preflight. Review the error and try again.";
+      $("job-status").textContent = "Could not start catalogue checks. Review the error and try again.";
       updateControls();
     }
   }
@@ -490,7 +577,7 @@
     state.status = null;
     void checkStatus();
   });
-  $("subscription").addEventListener("change", () => { void loadScope(); });
+  $("subscription").addEventListener("change", () => { void loadLocations(); });
   $("source-path").addEventListener("input", () => {
     resetSource();
     state.sourceBusy = false;
@@ -506,8 +593,8 @@
   });
   $("upload-files").addEventListener("change", upload);
   $("upload-folder").addEventListener("change", upload);
-  ["template", "parameters"].forEach((id) => $(id).addEventListener("change", () => { void detectConfiguredRegion(); }));
-  ["resource-group", "alternative-one", "alternative-two", "validation-level"].forEach((id) => $(id).addEventListener("change", updateControls));
+  ["template", "parameters"].forEach((id) => $(id).addEventListener("change", () => { void loadInventory(); }));
+  ["alternative-one", "alternative-two"].forEach((id) => $(id).addEventListener("change", updateControls));
   $("region").addEventListener("change", () => {
     state.regionManual = true;
     state.overrideRegion = $("region").value;
@@ -520,13 +607,13 @@
     updateControls();
   });
   $("location-parameter").addEventListener("input", () => {
-    clearTimeout(state.regionTimer);
-    state.regionVersion++;
-    state.regionBusy = true;
+    clearInventory();
+    state.regionBusy = Boolean(state.sourceId && $("template").value);
+    if (state.regionBusy) $("inventory-status").textContent = "Waiting to read the updated location parameter…";
     updateControls();
-    state.regionTimer = setTimeout(() => { void detectConfiguredRegion(); }, 350);
+    state.regionTimer = setTimeout(() => { void loadInventory(); }, 350);
   });
-  $("validate").addEventListener("click", () => { void validate(); });
+  $("check-regions").addEventListener("click", () => { void checkRegions(); });
   $("retry-job").addEventListener("click", () => {
     $("retry-job").hidden = true;
     message("job-error", "");
@@ -535,8 +622,13 @@
     void pollJob(state.jobVersion);
   });
   window.addEventListener("pagehide", () => {
-    clearTimeout(state.jobTimer);
+    stopJob();
     clearTimeout(state.regionTimer);
+    state.regionVersion++;
+    state.sourceVersion++;
+    state.locationsVersion++;
+    state.subscriptionsVersion++;
+    state.authVersion++;
   });
   void checkStatus();
 })();
