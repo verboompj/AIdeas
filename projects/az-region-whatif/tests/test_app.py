@@ -97,6 +97,30 @@ module registry 'br/public:avm/res/container-registry/registry:0.13.1' = {
         self.assertEqual((row["service"], row["sku"]), ("Microsoft.ContainerRegistry/registries", "Premium"))
         self.assertIn("not expanded", row["notes"][0])
 
+    def test_local_module_paths_without_dot_prefix_are_expanded(self):
+        self.write("main.bicep", """
+param location string = 'eastus2'
+module network 'modules/network.bicep' = { name: 'network', params: { location: location } }
+module vm 'modules/vm.bicep' = { name: 'vm', params: { location: location } }
+""")
+        self.write("modules/network.bicep", """
+param location string
+resource vnet 'Microsoft.Network/virtualNetworks@2024-01-01' = { location: location }
+""")
+        self.write("modules/vm.bicep", """
+param location string
+resource vm 'Microsoft.Compute/virtualMachines@2024-01-01' = {
+ location: location
+ properties: { hardwareProfile: { vmSize: 'Standard_D2as_v5' } }
+}
+""")
+        result = Inventory(self.root).read("main.bicep")
+        self.assertEqual({item["service"] for item in result["services"]}, {
+            "Microsoft.Network/virtualNetworks", "Microsoft.Compute/virtualMachines",
+        })
+        self.assertTrue(all(item["location"] == "eastus2" for item in result["services"]))
+        self.assertEqual(result["warnings"], [])
+
     def test_unknown_relevant_values_do_not_hide_known_services(self):
         self.write("main.bicep", """
 param location string
@@ -318,6 +342,10 @@ resource vm 'Microsoft.Compute/virtualMachines@2024-01-01' = {
         job = self.application.get_job(job_id)
         self.assertEqual(job["status"], "completed")
         self.assertEqual([item["status"] for item in job["results"]], ["passed", "blocked"])
+        self.assertEqual([
+            args[args.index("--location") + 1] for args in self.cli.calls if args[:2] == ["vm", "list-skus"]
+        ], ["eastus", "westus"])
+        self.assertEqual(job["results"][1]["details"]["services"][0]["location"], "eastus")
         self.assertFalse(any(args[0] in {"bicep", "deployment", "group"} for args in self.cli.calls))
 
     def test_path_discovery_and_upload_traversal_protection(self):

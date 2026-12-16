@@ -66,7 +66,20 @@ Python changes; a page refresh alone reloads only the frontend.
    region** to restore it. An unresolved configured region requires a manual
    target, not values for unrelated parameters.
 5. Optionally select two distinct alternatives, then **Check region availability**.
-   Expand results for per-service checks and evidence.
+   The dashboard lists each discovered service configuration with its SKU/tier,
+   size and a status for each selected region. Expand a status for its evidence.
+
+The dashboard uses **green** for supported, **orange** for unknown or unchecked,
+and **red** for unavailable/restricted. Summary counts refer to the target
+region only; alternative regions have separate columns. Discovery alone never
+produces a green result. Changing source, parameters, subscription or regions
+resets dashboard statuses until the matching selection is checked.
+Expanded status cells show the Azure CLI query and catalogue evidence used.
+
+Region column headings identify the **region actually checked**. The template's
+original location is available under **Source location**, not presented as the
+checked location. For example, a source default of `eastus2` can be compared
+against `westeurope` without editing any source files.
 
 Region inference defaults to the field name `location`, configurable in the
 advanced settings. The parameter need not exist to run a manual-target check.
@@ -101,7 +114,8 @@ recommendations. This deliberately replaces the earlier provider-preflight flow.
 
 - Bicep/ARM JSON templates, `.bicepparam` and ARM JSON parameter files.
   Terraform is not supported.
-- A non-executing reader follows local Bicep modules within the selected source.
+- A non-executing reader follows local Bicep modules within the selected source,
+  including paths such as `modules/network.bicep` without a `./` prefix.
   It resolves simple literals, parameter/variable references, object properties
   and simple pool loops. Unknown expressions remain unknown.
 - A bounded set of AVM resource-module references is recognized from their

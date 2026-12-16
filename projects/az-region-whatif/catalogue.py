@@ -40,7 +40,10 @@ class Catalogue:
         entries = provider.get("resourceTypes", []) if isinstance(provider, dict) else []
         entry = next((item for item in entries if item.get("resourceType", "").lower() == resource_type.lower()), None)
         locations = entry.get("locations", []) if entry else []
-        evidence = f"{namespace} provider resourceTypes.locations"
+        evidence = (
+            f"Azure CLI: az provider show --namespace {namespace} --subscription {self.subscription}; "
+            f"resourceTypes.locations compared with {region}"
+        )
         if not locations:
             return self.check("service", "unknown", "No regional availability information was returned for this type.", evidence)
         available = {normalized(location) for location in locations}
@@ -49,9 +52,12 @@ class Catalogue:
         return self.check("service", "blocked", "Service is not listed in this region.", evidence)
 
     def compute_size(self, size, region):
-        evidence = "Microsoft.Compute resource SKUs (subscription-specific)"
+        evidence = (
+            f"Azure CLI: az vm list-skus --subscription {self.subscription} --location {region} "
+            f"--size {size} --resource-type virtualMachines --all"
+        )
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", size):
-            return self.check("size", "unknown", "The compute size is unresolved or not a literal SKU.", evidence)
+            return self.check("size", "unknown", "The compute size is unresolved or not a literal SKU.", "Source inventory; no Compute query was made")
         skus = self.query(
             ("compute", region, size),
             ["vm", "list-skus", "--location", region, "--size", size,
@@ -80,7 +86,11 @@ class Catalogue:
     def sku(self, service, sku, region):
         if service.lower() != "microsoft.storage/storageaccounts":
             return self.check("sku", "unknown", f"No SKU-specific availability adapter for {service}; service availability alone does not verify {sku}.", "Not checked")
-        evidence = "Microsoft.Storage/skus locations"
+        evidence = (
+            f"Azure CLI: az rest --method get --subscription {self.subscription} --url "
+            f"/subscriptions/{self.subscription}/providers/Microsoft.Storage/skus?api-version=2023-05-01; "
+            f"SKU locations compared with {region}"
+        )
         response = self.query(
             ("storage-skus",),
             ["rest", "--method", "get", "--url",

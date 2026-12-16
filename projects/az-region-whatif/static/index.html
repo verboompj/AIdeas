@@ -16,13 +16,39 @@
   </header>
   <main>
     <section class="intro" aria-labelledby="page-title">
-      <p class="eyebrow">Service availability, without deployment</p>
-      <h1 id="page-title">Check the region.<br>Know the constraints.</h1>
-      <p class="lede">Discover the services, SKUs and sizes in a Bicep or ARM template, then compare Azure availability catalogues in a target region and up to two alternatives.</p>
-      <aside class="notice"><strong>Availability is not deployment readiness.</strong> PASS means queried catalogues support the checked attributes, not that deployment will succeed or capacity is reserved.</aside>
+      <h1 id="page-title">Regional availability dashboard</h1>
+      <p class="lede">Your discovered services, SKUs and sizes at a glance. Compare the target region and up to two alternatives using subscription-specific Azure catalogues.</p>
     </section>
 
-    <div class="workspace">
+    <section id="results-panel" class="panel results-panel" aria-labelledby="results-heading" aria-busy="false">
+      <div class="section-heading dashboard-heading"><span class="step">↗</span><h2 id="results-heading">Discovered services</h2><a class="configuration-link" href="#configuration">Configure source and regions</a></div>
+      <p id="job-status" class="hint" role="status" aria-live="polite">Inspect your infrastructure to populate the dashboard, then check availability.</p>
+      <p id="job-error" class="error" role="alert" hidden></p>
+      <button id="retry-job" class="secondary" type="button" hidden>Retry result check</button>
+      <dl class="dashboard-totals" aria-label="Target region service totals">
+        <div class="summary-card"><dt>Discovered configurations</dt><dd id="total-services">0</dd></div>
+        <div class="summary-card summary-passed"><dt>Green · Supported</dt><dd id="total-passed">0</dd></div>
+        <div class="summary-card summary-unknown"><dt>Orange · Unknown / unchecked</dt><dd id="total-unknown">0</dd></div>
+        <div class="summary-card summary-blocked"><dt>Red · Unavailable / restricted</dt><dd id="total-blocked">0</dd></div>
+      </dl>
+      <p id="dashboard-status" class="hint" role="status">No services discovered yet.</p>
+      <ul id="dashboard-warnings" class="warnings" hidden></ul>
+      <div id="results-empty" class="empty-state"><div class="empty-icon" aria-hidden="true">◎</div><h3>Discover your services</h3><p>Choose your source below. Each discovered service appears here in orange until its availability has been checked.</p></div>
+      <div id="dashboard-table-container" class="table-scroll dashboard-scroll" role="region" aria-label="Service availability dashboard" tabindex="0" hidden>
+        <table class="inventory-table dashboard-table">
+          <caption id="dashboard-caption">Availability per discovered service configuration. Expand a status for evidence.</caption>
+          <thead id="dashboard-columns"></thead>
+          <tbody id="dashboard-services"></tbody>
+        </table>
+      </div>
+      <details id="region-evidence" class="region-evidence" hidden>
+        <summary>Region summaries and raw evidence</summary>
+        <div id="results" class="results"></div>
+      </details>
+      <div class="result-key"><strong>Traffic-light key</strong><p><span class="key-dot passed"></span> Green: queried catalogues support the checked attributes.<br><span class="key-dot unknown"></span> Orange: unknown, unchecked or incomplete evidence.<br><span class="key-dot blocked"></span> Red: unavailable or restricted in this region.</p><p>Unsupported SKU catalogues and unfetched modules remain orange. No live capacity, quota, parameter, RBAC or deployment verification is performed.</p></div>
+    </section>
+
+    <div class="workspace" id="configuration">
       <div class="configuration">
         <section class="panel" aria-labelledby="account-heading">
           <div class="section-heading"><span class="step">01</span><h2 id="account-heading">Connect to Azure</h2><span id="auth-badge" class="badge">Checking</span></div>
@@ -62,8 +88,8 @@
           <div class="field"><label for="template">Template entrypoint</label><select id="template" disabled><option value="">Inspect a source first</option></select></div>
           <div class="field"><label for="parameters">Parameter file <span class="optional">JSON or .bicepparam; optional</span></label><select id="parameters" disabled><option value="">No parameter file</option></select></div>
           <p class="hint">Only service, SKU, size and location inputs are inspected. Unrelated missing or incorrect parameters do not block these checks. Environment variables and secrets are not read.</p>
-          <section class="inventory" aria-labelledby="inventory-heading" aria-busy="false" id="inventory-panel">
-            <h3 id="inventory-heading">Configured services</h3>
+          <details class="inventory" aria-busy="false" id="inventory-panel">
+            <summary id="inventory-heading">Configured source inventory</summary>
             <p id="inventory-status" class="hint" role="status">Choose a template to list its services, SKUs, sizes and configured locations.</p>
             <p id="inventory-error" class="error" role="alert" hidden></p>
             <ul id="inventory-warnings" class="warnings" hidden></ul>
@@ -74,7 +100,7 @@
                 <tbody id="inventory-services"></tbody>
               </table>
             </div>
-          </section>
+          </details>
           <p class="privacy-note">Uploads are copied to an app-owned temporary workspace on this computer. Source and parameter files stay local and are never sent to Azure. Only service/SKU and region identifiers are queried against Azure catalogues.</p>
         </section>
 
@@ -99,15 +125,6 @@
         </section>
       </div>
 
-      <section id="results-panel" class="panel results-panel" aria-labelledby="results-heading" aria-busy="false">
-        <div class="section-heading"><span class="step">↗</span><h2 id="results-heading">Region comparison</h2></div>
-        <p id="job-status" class="hint" role="status" aria-live="polite">Results will appear here.</p>
-        <p id="job-error" class="error" role="alert" hidden></p>
-        <button id="retry-job" class="secondary" type="button" hidden>Retry result check</button>
-        <div id="results-empty" class="empty-state"><div class="empty-icon" aria-hidden="true">◎</div><h3>Find a region for your services</h3><p>Connect an account, inspect your source and choose a region to compare service, SKU and size availability.</p></div>
-        <div id="results" class="results"></div>
-        <div class="result-key"><strong>Read results carefully</strong><p><span class="key-dot passed"></span> PASS: queried catalogues support checked attributes.<br><span class="key-dot blocked"></span> BLOCKED: a catalogue availability constraint was found.<br><span class="key-dot unknown"></span> UNKNOWN: a value is unresolved or catalogue evidence is unavailable.</p><p>Unsupported SKU catalogues and unfetched modules remain unknown. No live capacity, quota, parameter, RBAC or deployment verification is performed.</p></div>
-      </section>
     </div>
     <footer>Local source inventory. Azure availability catalogues. No deployment guarantees.</footer>
   </main>

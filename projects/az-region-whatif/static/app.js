@@ -6,10 +6,10 @@
   const state = {
     status: null, authBusy: false, authVersion: 0,
     subscriptionsLoading: false, subscriptionsVersion: 0, locationsLoading: false, locationsVersion: 0,
-    sourceId: null, sourceBusy: false, sourceVersion: 0, inventoryReady: false,
+    sourceId: null, sourceBusy: false, sourceVersion: 0, inventoryReady: false, inventory: null,
     regionVersion: 0, regionTimer: null, regionBusy: false, configuredRegion: null,
     configuredSource: "", regionError: "", regionManual: false, overrideRegion: "",
-    jobId: null, jobBusy: false, jobVersion: 0, jobTimer: null, run: null
+    jobId: null, jobBusy: false, jobVersion: 0, jobTimer: null, run: null, results: []
   };
   const regionIds = ["region", "alternative-one", "alternative-two"];
 
@@ -90,6 +90,7 @@
     state.regionVersion++;
     state.regionBusy = false;
     state.inventoryReady = false;
+    state.inventory = null;
     state.configuredRegion = null;
     state.configuredSource = "";
     state.regionError = "";
@@ -106,6 +107,7 @@
   }
 
   function renderInventory(inventory) {
+    state.inventory = inventory;
     const services = inventory.services || [];
     const body = $("inventory-services");
     body.replaceChildren();
@@ -204,6 +206,7 @@
     $("check-regions").disabled = Boolean(issue);
     $("check-regions").textContent = state.jobBusy ? "Checking regions…" : "Check region availability →";
     $("results-panel").setAttribute("aria-busy", String(state.jobBusy));
+    renderDashboard();
   }
 
   function clearLocations() {
@@ -423,54 +426,125 @@
     return node("span", `result-badge ${kind}`, kind === "passed" ? "PASS" : kind === "blocked" ? "BLOCKED" : "UNKNOWN");
   }
 
-  function serviceResults(services) {
-    const section = node("section", "service-results");
-    section.append(node("h4", "", "Service availability"));
-    if (!services?.length) {
-      section.append(node("p", "hint", "No service-level catalogue checks were returned. Availability for unreported attributes remains unknown."));
-      return section;
-    }
-    const list = node("ul", "service-list");
-    for (const service of services) {
-      const item = node("li", "service-item");
+  function serviceKey(service) {
+    return JSON.stringify(["service", "sku", "skuTier", "size", "location", "source"].map((key) => service[key] ?? null));
+  }
+
+  function runMatchesInputs() {
+    const run = state.run;
+    return Boolean(run && run.sourceId === state.sourceId && run.template === $("template").value
+      && run.parametersFile === ($("parameters").value || null)
+      && run.subscription === $("subscription").value && run.region === $("region").value
+      && run.locationParameter === ($("location-parameter").value.trim() || "location")
+      && JSON.stringify(run.alternatives) === JSON.stringify([$("alternative-one").value, $("alternative-two").value].filter(Boolean)));
+  }
+
+  function catalogueChecks(service) {
+    const checks = node("ul", "catalogue-checks");
+    for (const check of service.checks || []) {
+      const item = node("li");
       const heading = node("div", "card-heading");
-      heading.append(node("h5", "", inventoryValue(service.service)), statusBadge(service.status));
-      item.append(heading);
-      const attributes = node("dl", "service-attributes");
-      for (const [label, value] of [
-        ["SKU", skuLabel(service)], ["Size", service.size],
-        ["Configured location", service.location], ["Source", service.source]
-      ]) {
-        const row = node("div");
-        row.append(node("dt", "", label), node("dd", "", inventoryValue(value)));
-        attributes.append(row);
-      }
-      item.append(attributes);
-      const notes = node("ul", "warnings service-notes");
-      warnings(notes, service.notes);
-      item.append(notes);
-      const checks = node("ul", "catalogue-checks");
-      for (const check of service.checks || []) {
-        const checkItem = node("li");
-        const checkHeading = node("div", "card-heading");
-        const label = { service: "Service", sku: "SKU", size: "Size", inventory: "Inventory" }[check.kind] || "Availability";
-        checkHeading.append(node("strong", "", label), statusBadge(check.status));
-        checkItem.append(checkHeading, node("p", "check-message", check.message || "No explanation was returned."));
-        const evidence = check.evidence;
-        const evidenceText = evidence === null || evidence === undefined || evidence === ""
-          ? "Not reported" : typeof evidence === "string" ? evidence : JSON.stringify(evidence);
-        checkItem.append(node("p", "check-evidence", `Evidence: ${evidenceText}`));
-        checks.append(checkItem);
-      }
-      if (!checks.childElementCount) item.append(node("p", "hint", "No catalogue evidence was returned for this service. Availability remains unknown."));
-      else item.append(checks);
-      list.append(item);
+      const label = { service: "Service", sku: "SKU", size: "Size", inventory: "Inventory" }[check.kind] || "Availability";
+      heading.append(node("strong", "", label), statusBadge(check.status));
+      item.append(heading, node("p", "check-message", check.message || "No explanation was returned."));
+      const evidence = check.evidence;
+      const text = evidence === null || evidence === undefined || evidence === ""
+        ? "Not reported" : typeof evidence === "string" ? evidence : JSON.stringify(evidence);
+      item.append(node("p", "check-evidence", `Evidence: ${text}`));
+      checks.append(item);
     }
-    section.append(list);
-    return section;
+    return checks;
+  }
+
+  function assessedKind(service) {
+    return service?.checks?.length ? statusKind(service.status) : "unknown";
+  }
+
+  function dashboardCell(service, checked, result, region, currentRun) {
+    const kind = assessedKind(checked);
+    const label = checked ? { passed: "Supported", blocked: "Unavailable", unknown: "Unknown" }[kind]
+      : result ? "Unknown" : state.jobBusy && currentRun ? "Checking" : "Not checked";
+    const cell = node("td", `availability-cell ${kind}`);
+    const details = node("details", "service-evidence");
+    const summary = node("summary");
+    const badge = node("span", `service-state ${kind}`, label);
+    summary.setAttribute("aria-label", `${region || "Target region"}: ${label}. Show evidence for ${service.service}.`);
+    summary.append(badge);
+    details.append(summary);
+    if (checked?.checks?.length) details.append(catalogueChecks(checked));
+    else details.append(node("p", "hint", result
+      ? "No catalogue evidence was returned for this configuration."
+      : "Run an availability check for this selection. No availability has been confirmed yet."));
+    const notes = node("ul", "warnings service-notes");
+    warnings(notes, (checked || service).notes);
+    details.append(notes);
+    cell.append(details);
+    return cell;
+  }
+
+  function renderDashboard() {
+    const currentRun = runMatchesInputs();
+    const results = currentRun ? state.results : [];
+    const services = [...new Map([
+      ...(state.inventory?.services || []), ...results.flatMap((result) => result.details?.services || [])
+    ].map((service) => [serviceKey(service), service])).values()];
+    const target = $("region").value;
+    const regions = [target, ...new Set([$("alternative-one").value, $("alternative-two").value].filter((region) => region && region !== target))];
+    const lookups = regions.map((region) => {
+      const result = results.find((entry) => entry.region === region);
+      return { result, services: new Map((result?.details?.services || []).map((service) => [serviceKey(service), service])) };
+    });
+    const totals = { passed: 0, blocked: 0, unknown: 0 };
+    const header = node("tr");
+    for (const label of ["Service / source", "SKU / tier", "Size"]) {
+      const cell = node("th", "", label);
+      cell.scope = "col";
+      header.append(cell);
+    }
+    regions.forEach((region, index) => {
+      const cell = node("th", index === 0 ? "target-column" : "");
+      cell.scope = "col";
+      cell.append(node("span", "region-role", index === 0 ? "Target region" : "Alternative"), node("span", "dashboard-region", region || "Choose a target"));
+      header.append(cell);
+    });
+    $("dashboard-columns").replaceChildren(header);
+    const body = document.createDocumentFragment();
+    for (const service of services) {
+      const key = serviceKey(service);
+      const kind = assessedKind(lookups[0].services.get(key));
+      totals[kind]++;
+      const row = node("tr");
+      const heading = node("th", "dashboard-service");
+      heading.scope = "row";
+      heading.append(node("span", "", inventoryValue(service.service)), node("small", "service-source", inventoryValue(service.source)));
+      const location = node("details", "source-location");
+      location.append(node("summary", "", "Source location"), node("p", "hint", `Configured in source: ${inventoryValue(service.location)}. Availability is checked for the region in each column, not this source value.`));
+      heading.append(location);
+      row.append(heading, node("td", "", skuLabel(service)), node("td", "", inventoryValue(service.size)));
+      lookups.forEach((lookup, index) => row.append(dashboardCell(service, lookup.services.get(key), lookup.result, regions[index], currentRun)));
+      body.append(row);
+    }
+    $("dashboard-services").replaceChildren(body);
+    $("total-services").textContent = String(services.length);
+    for (const kind of ["passed", "blocked", "unknown"]) $("total-" + kind).textContent = String(totals[kind]);
+    $("results-empty").hidden = services.length > 0;
+    $("dashboard-table-container").hidden = !services.length;
+    $("region-evidence").hidden = !results.length;
+    if ($("run-context")) $("run-context").hidden = !currentRun;
+    $("dashboard-caption").textContent = `One row per discovered service configuration. Totals refer to ${target || "the target region"} only. Expand a status for evidence.`;
+    $("dashboard-status").textContent = state.run && !currentRun
+      ? "Inputs changed. These selections have not been checked; previous results are not applied. Run a new availability check."
+      : results.length ? `${services.length} service configurations. Green = supported, orange = unknown, red = unavailable.`
+        : state.jobBusy && currentRun ? "Checking discovered services against Azure catalogues. Pending checks remain orange."
+          : services.length ? "Services discovered. Orange means not checked yet; choose your regions and run an availability check."
+            : "No services discovered yet. Inspect a source below to populate this dashboard.";
+    warnings($("dashboard-warnings"), [...new Set([
+      ...(state.inventory?.warnings || []), ...results.flatMap((result) => result.warnings || [])
+    ])]);
   }
 
   function renderResults(results) {
+    state.results = results;
     $("results").replaceChildren();
     $("results-empty").hidden = results.length > 0;
     for (const result of results) {
@@ -491,7 +565,7 @@
         row.append(node("dt", "", label), node("dd", "", value));
         coverage.append(row);
       }
-      card.append(coverage, serviceResults(result.details?.services));
+      card.append(coverage);
       const list = node("ul", "warnings");
       warnings(list, result.warnings);
       card.append(list);
@@ -548,6 +622,7 @@
       locationParameter: $("location-parameter").value.trim() || "location"
     };
     state.run = { ...payload, regions: [payload.region, ...payload.alternatives] };
+    state.results = [];
     $("results").replaceChildren();
     $("results-empty").hidden = true;
     const context = node("p", "hint", `Checked inputs: ${payload.subscription} · ${payload.template} · parameters: ${payload.parametersFile || "none"} · location parameter: ${payload.locationParameter} · regions: ${state.run.regions.join(", ")}`);
@@ -557,6 +632,7 @@
     message("job-error", "");
     $("job-status").textContent = "Starting service, SKU and size catalogue checks…";
     updateControls();
+    $("results-panel").scrollIntoView({ block: "start" });
     try {
       const job = await api("/api/check", payload);
       if (version !== state.jobVersion) return;

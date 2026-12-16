@@ -384,7 +384,7 @@ class Inventory:
                     else:
                         params = resolve(body.get("params"))
                         params = params if isinstance(params, dict) else {}
-                        if reference.startswith(("./", "../")):
+                        if not reference.startswith(("br:", "br/", "ts:", "ts/")):
                             child = self.path(path.parent, reference)
                             if child:
                                 self.visit(child, params)
