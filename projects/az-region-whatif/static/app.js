@@ -471,14 +471,14 @@
     if (!service?.checks?.length) return "unknown";
     const support = statusKind(service.supportStatus ?? service.status);
     if (support === "blocked" || service.quota?.status === "blocked") return "blocked";
-    return support === "passed" && service.quota?.status === "passed" ? "passed" : "unknown";
+    return support;
   }
 
   function quotaSummary(quota, checked) {
     const section = node("div", `quota-summary ${quota?.status || "unknown"}`);
-    const label = quota ? { passed: "Headroom reported", blocked: "Exhausted", unknown: "Unverified" }[quota.status] || "Unverified"
-      : checked ? "Unverified" : "Not checked";
-    section.append(node("strong", "quota-heading", `Available quota · ${label}`));
+    const label = quota ? { passed: "Headroom reported", blocked: "Exhausted", unknown: "Not verified" }[quota.status] || "Not verified"
+      : checked ? "Not verified" : "Not checked";
+    section.append(node("strong", "quota-heading", label === "Not verified" ? "Quota not verified" : `Available quota · ${label}`));
     for (const metric of quota?.metrics || []) {
       const line = node("div", `quota-metric ${statusKind(metric.status)}`);
       const format = (value) => typeof value === "number" && Number.isFinite(value) ? value.toLocaleString() : "Unknown";
@@ -494,7 +494,7 @@
   function dashboardCell(service, checked, result, region, currentRun) {
     const kind = assessedKind(checked);
     const support = checked ? statusKind(checked.supportStatus ?? checked.status) : "unknown";
-    const label = checked ? kind === "passed" ? "Support + quota headroom"
+    const label = checked ? kind === "passed" ? checked.quota?.status === "passed" ? "Support + quota headroom" : "Supported"
       : kind === "blocked" ? support === "blocked" ? "Unavailable" : "Quota exhausted" : "Unverified"
       : result ? "Unknown" : state.jobBusy && currentRun ? "Checking" : "Not checked";
     const cell = node("td", `availability-cell ${kind}`);
@@ -582,7 +582,7 @@
     $("dashboard-caption").textContent = `One row per discovered service configuration. Totals refer to ${target || "the target region"} only. Expand a status for evidence.`;
     $("dashboard-status").textContent = state.run && !currentRun
       ? "Inputs changed. These selections have not been checked; previous results are not applied. Run a new availability check."
-      : results.length ? `${services.length} service configurations. Green = support + matched quota headroom; orange = unverified; red = unavailable or quota exhausted.`
+      : results.length ? `${services.length} service configurations. Green = supported (see quota remarks); orange = support unverified; red = unavailable or quota exhausted.`
         : state.jobBusy && currentRun ? "Checking discovered services and regional available quota. Pending checks remain orange."
           : services.length ? "Services discovered. Orange means not checked yet; choose your regions and run an availability check."
             : "No services discovered yet. Inspect a source below to populate this dashboard.";
@@ -603,7 +603,7 @@
       title.append(node("span", "region-role", result.region === state.run?.region ? "Target region" : "Chosen alternative"), node("h3", "", result.region));
       heading.append(title, statusBadge(result.status));
       card.append(heading, node("p", "region-summary", result.summary || "No summary was returned."));
-      if (kind === "passed") card.append(node("p", "result-disclaimer", "Checked support attributes and matched quota counters have headroom. Requested quantities, other service limits and live deployment capacity are not established."));
+      if (kind === "passed") card.append(node("p", "result-disclaimer", "Green confirms checked support, not quota availability. Review the counters or the 'Quota not verified' remark. Requested quantities and live deployment capacity are not established."));
       const coverage = node("dl", "coverage");
       for (const [label, value] of [
         ["Catalogue", result.coverage?.catalogue || "Not reported"],

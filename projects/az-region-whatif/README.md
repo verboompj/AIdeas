@@ -71,8 +71,8 @@ Python changes; a page refresh alone reloads only the frontend.
    The dashboard lists each discovered service configuration with its SKU/tier,
    size and a status for each selected region. Expand a status for its evidence.
 
-The dashboard uses **green** for checked support plus headroom in matched quota
-counters, **orange** for incomplete/unknown support or quota, and **red** for
+The dashboard uses **green** for checked support with no confirmed quota exhaustion,
+**orange** for incomplete/unknown support or source inventory, and **red** for
 unavailable/restricted attributes or exhausted matched quota. Summary counts refer to the target
 region only; alternative regions have separate columns. Discovery alone never
 produces a green result. Changing source, parameters, subscription or regions
@@ -81,7 +81,7 @@ Expanded status cells show the Azure CLI query and catalogue evidence used.
 **CLI + Microsoft docs** explicitly labels a live service-region check combined
 with a reviewed Microsoft regional SKU rule, rather than a live SKU-eligibility
 API response. This labels support evidence only; quota comes from a separate live
-usage/limit read. Documentation-backed support alone is not green and does not prove
+usage/limit read. Supported services can be green with **Quota not verified**; this does not prove
 subscription-specific SKU eligibility, deployment permission or capacity.
 
 Region column headings identify the **region actually checked**. The template's
@@ -136,7 +136,8 @@ and queries the selected subscription/region. If that collection is not
 advertised, it probes the conventional regional usage endpoint using the
 resource's advertised version. Requests/failures are cached per provider/region,
 and bounded continuation handling is shared with SKU catalogues. Permission
-errors, unsupported APIs and unmapped counters are explicit orange evidence.
+errors, unsupported APIs and unmapped counters remain explicitly **Quota not verified**;
+they do not prevent green when support is established.
 No provider registration, quota change or increase request is performed.
 
 - **Compute VMs/VMSS:** regional vCPU, VM count and the exact size family's vCPU
@@ -144,7 +145,7 @@ No provider registration, quota change or increase request is performed.
   the VM name. Missing family evidence keeps quota unverified even if regional
   vCPU headroom is shown.
 - **AKS:** the declared pool size's Compute quota is shown, but AKS-specific quota
-  is not established; the combined result remains unknown unless already blocked.
+  is not established; show **Quota not verified** without downgrading verified support.
 - **App Service Plans:** exact SKU counter, with `_AZ` only for a resolved
   zone-redundant plan. `zoneRedundant` is read from the source automatically;
   unresolved placement is unknown. These are provider-reported SKU counters,
@@ -154,9 +155,11 @@ No provider registration, quota change or increase request is performed.
   provider counters do not make a service green or red. Raw provider responses
   appear once per region in the expanded regional evidence.
 
-Support status is preserved separately from quota status. Both must pass for
-the combined green signal. A service can therefore show **Catalogue: Supported**
-and **Available quota: Unverified**. Shared regional/family/SKU quotas can repeat
+Support status is preserved separately from quota status. An unverified quota
+keeps its `unknown` status and explanation; a supported service is nevertheless
+green with the visible **Quota not verified** remark. This does not turn the
+quota check into a pass or imply headroom. Confirmed exhaustion is still red,
+and unverified support stays orange regardless of quota. Shared regional/family/SKU quotas can repeat
 across rows: **do not sum them**. This is headroom reporting, not a calculation
 that the architecture's requested instance counts, pools, autoscaling or other
 resource-specific constraints fit. Quota headroom still does not prove physical
@@ -174,11 +177,13 @@ citations and a review date in each result; documentation is not fetched at
 runtime. Update the rules when Microsoft changes its guidance.
 
 - **Passed:** live catalogues and, where explicitly labeled, reviewed Microsoft
-  SKU rules support the checked attributes, and matched quota counters have headroom.
+  SKU rules support the checked attributes, with no confirmed quota exhaustion.
+  Unverified quota is explicitly labeled, not treated as verified headroom.
 - **Blocked:** a service, SKU or size is not listed, or a supported check found
   an applicable subscription/location restriction, or a matched quota is exhausted.
 - **Unknown:** a relevant expression, module expansion, catalogue or permission
-  could not be resolved, or quota could not be safely matched/verified. Other checks still run; request errors are shown.
+  needed for support could not be resolved. Quota-only failures are separately
+  labeled **Quota not verified**; other checks still run and request errors are shown.
 
 There is **no** deployment, parameter, template correctness, RBAC, policy,
 runtime, cost or live-capacity validation. Catalogues do not reserve resources

@@ -143,8 +143,7 @@ class Quotas:
                         quota["status"] = "unknown"
                     quota["message"] += " These are Compute quotas only; AKS-specific quota is unverified."
         support = item["status"]
-        states = {support, quota["status"]}
-        status = "blocked" if "blocked" in states else "unknown" if "unknown" in states else "passed"
+        status = "blocked" if "blocked" in {support, quota["status"]} else support
         return {**item, "supportStatus": support, "quota": quota, "status": status}
 
     def regional_reports(self, region):

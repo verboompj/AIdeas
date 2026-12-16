@@ -616,12 +616,14 @@ class QuotaTests(unittest.TestCase):
         zonal = {**self.plan(), "sku": "P1v3", "zoneRedundant": True}
         self.assertEqual(self.assess(zonal)["quota"]["metrics"][0]["available"], 4)
         unknown = {**zonal, "zoneRedundant": None}
-        self.assertEqual(self.assess(unknown)["status"], "unknown")
+        unverified = self.assess(unknown)
+        self.assertEqual(unverified["status"], "passed")
+        self.assertEqual(unverified["quota"]["status"], "unknown")
         queries = [args for args in self.cli.calls if "/usages?" in " ".join(args)]
         self.assertEqual(len(queries), 1)
         self.assertTrue(all(args[-2:] == ["--subscription", SUBSCRIPTION] for args in self.cli.calls))
 
-    def test_exhausted_and_invalid_quota_are_never_success_shaped_defaults(self):
+    def test_exhaustion_blocks_while_invalid_quota_stays_explicitly_unverified(self):
         for used, limit, available, status in (
             ("3", "10", 7, "passed"),
             (0, 0, 0, "blocked"),
@@ -636,7 +638,8 @@ class QuotaTests(unittest.TestCase):
                 self.cli.usages["Microsoft.Web"]["value"][0].update(currentValue=used, limit=limit)
                 catalogue = Catalogue(self.cli, SUBSCRIPTION, app.CliError)
                 result = Quotas(catalogue).assess(catalogue.assess(self.plan(), "eastus"), "eastus")
-                self.assertEqual(result["status"], status)
+                self.assertEqual(result["status"], "blocked" if status == "blocked" else "passed")
+                self.assertEqual(result["quota"]["status"], status)
                 self.assertEqual(result["quota"]["metrics"][0]["available"], available)
 
     def test_compute_quota_uses_exact_sku_family_and_keeps_shared_values_separate(self):
@@ -650,15 +653,17 @@ class QuotaTests(unittest.TestCase):
         self.assertEqual(sum(args[:2] == ["vm", "list-skus"] for args in self.cli.calls), 1)
         self.assertEqual(sum("/usages?" in " ".join(args) for args in self.cli.calls), 1)
 
-    def test_missing_family_and_aks_specific_limits_keep_the_combined_result_unknown(self):
+    def test_missing_family_and_aks_limits_keep_quota_unknown_without_downgrading_support(self):
         del self.cli.compute[0]["family"]
         result = self.assess(row())
         self.assertEqual(result["supportStatus"], "passed")
-        self.assertEqual(result["status"], "unknown")
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["quota"]["status"], "unknown")
         self.assertEqual(len(result["quota"]["metrics"]), 2)
         self.assertIn("family", result["quota"]["message"])
         self.cli.compute[0]["family"] = "standardDASv5Family"
         aks = self.assess(row(service="Microsoft.ContainerService/managedClusters"))
+        self.assertEqual(aks["status"], "passed")
         self.assertEqual(aks["quota"]["status"], "unknown")
         self.assertIn("AKS-specific", aks["quota"]["message"])
 
@@ -668,6 +673,7 @@ class QuotaTests(unittest.TestCase):
         result = self.assess(self.plan(), "westus")
         self.assess(self.plan(), "westus")
         self.assertEqual(result["quota"]["status"], "unknown")
+        self.assertEqual(result["status"], "blocked")
         self.assertEqual(result["quota"]["metrics"], [])
         self.assertIn("Quota read denied", result["quota"]["message"])
         urls = [args[args.index("--url") + 1] for args in self.cli.calls if "/usages?" in " ".join(args)]
@@ -699,6 +705,19 @@ class QuotaTests(unittest.TestCase):
                 catalogue = Catalogue(self.cli, SUBSCRIPTION, app.CliError)
                 result = Quotas(catalogue).assess(catalogue.assess(self.plan(), "eastus"), "eastus")
                 self.assertEqual(result["quota"]["status"], "unknown")
+                self.assertEqual(result["status"], "passed")
+
+    def test_unverified_quota_only_allows_green_when_support_is_established(self):
+        self.cli.usages["Microsoft.Web"] = app.CliError("Quota API unavailable")
+        supported = self.assess(self.plan())
+        self.assertEqual(supported["status"], "passed")
+        self.assertEqual(supported["quota"]["status"], "unknown")
+        self.assertEqual(supported["quota"]["metrics"], [])
+        self.assertIn("Quota API unavailable", supported["quota"]["message"])
+        unresolved = self.assess({**self.plan(), "notes": ["The SKU expression is unresolved."]})
+        self.assertEqual(unresolved["supportStatus"], "unknown")
+        self.assertEqual(unresolved["status"], "unknown")
+        self.assertEqual(unresolved["quota"]["status"], "unknown")
 
 
 class ApplicationTests(Fixture):
