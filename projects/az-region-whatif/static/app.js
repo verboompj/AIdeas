@@ -491,10 +491,27 @@
     return section;
   }
 
+  function zonalRemarks(service) {
+    const restrictions = (service?.checks || []).flatMap((check) => check.zonalRestrictions || []);
+    if (!restrictions.length) return null;
+    const section = node("div", "zonal-remark");
+    section.append(node("strong", "", "Zonal restriction"));
+    const list = node("ul");
+    const remarks = new Set(restrictions.map((restriction) => {
+      const zones = restriction.zones?.length ? `Zones ${restriction.zones.join(", ")}` : "Affected zones not reported";
+      return `${zones} · ${restriction.reasonCode || "Reason not reported"}`;
+    }));
+    for (const remark of remarks) list.append(node("li", "", remark));
+    section.append(list, node("p", "", "Regional support only. Requested-zone placement and zonal capacity are not verified."));
+    return section;
+  }
+
   function dashboardCell(service, checked, result, region, currentRun) {
     const kind = assessedKind(checked);
     const support = checked ? statusKind(checked.supportStatus ?? checked.status) : "unknown";
-    const label = checked ? kind === "passed" ? checked.quota?.status === "passed" ? "Support + quota headroom" : "Supported"
+    const zonal = zonalRemarks(checked);
+    const passedLabel = zonal ? "Regional support" : checked?.quota?.status === "passed" ? "Support + quota headroom" : "Supported";
+    const label = checked ? kind === "passed" ? passedLabel
       : kind === "blocked" ? support === "blocked" ? "Unavailable" : "Quota exhausted" : "Unverified"
       : result ? "Unknown" : state.jobBusy && currentRun ? "Checking" : "Not checked";
     const cell = node("td", `availability-cell ${kind}`);
@@ -526,6 +543,7 @@
     details.append(notes);
     cell.append(details);
     if (checked) cell.append(node("small", "support-status", `Catalogue: ${{ passed: "Supported", blocked: "Unavailable", unknown: "Unverified" }[support]}`));
+    if (zonal) cell.append(zonal);
     cell.append(quotaSummary(checked?.quota, Boolean(checked)));
     return cell;
   }
@@ -582,7 +600,7 @@
     $("dashboard-caption").textContent = `One row per discovered service configuration. Totals refer to ${target || "the target region"} only. Expand a status for evidence.`;
     $("dashboard-status").textContent = state.run && !currentRun
       ? "Inputs changed. These selections have not been checked; previous results are not applied. Run a new availability check."
-      : results.length ? `${services.length} service configurations. Green = supported (see quota remarks); orange = support unverified; red = unavailable or quota exhausted.`
+      : results.length ? `${services.length} service configurations. Green = regionally supported (see remarks); orange = support unverified; red = regionally unavailable or quota exhausted.`
         : state.jobBusy && currentRun ? "Checking discovered services and regional available quota. Pending checks remain orange."
           : services.length ? "Services discovered. Orange means not checked yet; choose your regions and run an availability check."
             : "No services discovered yet. Inspect a source below to populate this dashboard.";
@@ -603,7 +621,7 @@
       title.append(node("span", "region-role", result.region === state.run?.region ? "Target region" : "Chosen alternative"), node("h3", "", result.region));
       heading.append(title, statusBadge(result.status));
       card.append(heading, node("p", "region-summary", result.summary || "No summary was returned."));
-      if (kind === "passed") card.append(node("p", "result-disclaimer", "Green confirms checked support, not quota availability. Review the counters or the 'Quota not verified' remark. Requested quantities and live deployment capacity are not established."));
+      if (kind === "passed") card.append(node("p", "result-disclaimer", "Green confirms regional support, not zonal placement or quota availability. Review zonal remarks, quota counters and any 'Quota not verified' remark. Requested quantities and live deployment capacity are not established."));
       const coverage = node("dl", "coverage");
       for (const [label, value] of [
         ["Catalogue", result.coverage?.catalogue || "Not reported"],

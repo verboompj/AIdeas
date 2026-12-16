@@ -71,7 +71,7 @@ Python changes; a page refresh alone reloads only the frontend.
    The dashboard lists each discovered service configuration with its SKU/tier,
    size and a status for each selected region. Expand a status for its evidence.
 
-The dashboard uses **green** for checked support with no confirmed quota exhaustion,
+The dashboard uses **green** for checked regional support with no confirmed quota exhaustion,
 **orange** for incomplete/unknown support or source inventory, and **red** for
 unavailable/restricted attributes or exhausted matched quota. Summary counts refer to the target
 region only; alternative regions have separate columns. Discovery alone never
@@ -115,13 +115,26 @@ service-only evidence into SKU support.
 | Attribute | Evidence | Limits |
 | --- | --- | --- |
 | Service region | `az provider show --namespace ... --subscription ...`, resource-type locations | Empty metadata is unknown. A globally listed service is allowed. |
-| Compute size | `az vm list-skus --location ... --size ... --resource-type virtualMachines --all --subscription ...` | Exact name match, subscription/location restrictions. Zone restrictions remain unknown. Also checks VM sizes declared for AKS pools; not AKS-specific eligibility. |
+| Compute size | `az vm list-skus --location ... --size ... --resource-type virtualMachines --all --subscription ...` | Exact name match; applicable location/subscription restrictions block. Zone-only restrictions retain regional support with visible zonal remarks. Also checks VM sizes declared for AKS pools; not AKS-specific eligibility. |
 | Provider SKU, including Storage | Automatically discovered subscription-specific provider `/skus` REST collection | Requires exact resource type, SKU and region, plus resource kind when specified. Follows up to 20 pages within the same collection. Empty/unqualified/incomplete responses and unresolved restrictions remain unknown. |
 | App Service Plan SKU | `az appservice list-locations --sku ... --subscription ...`, filtered for Linux or Windows-container workers when applicable | Worker platform is inferred from Bicep/ARM `kind`, `reserved` and `hyperV`/`isXenon`; omitted flags use the Windows default for direct resources. Unresolved platform and unsupported CLI SKU values remain unknown. Regional offering evidence, not subscription quota or allocation capacity. |
 | Log Analytics `PerGB2018` | Live service-region metadata + [Microsoft's workspace creation guidance](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/quick-create-workspace) | Documented default pay-as-you-go tier. Legacy/other tiers remain unknown. |
 | Public IP `Standard`, Regional tier | Live service-region metadata + [Microsoft's Public IP SKU guidance](https://learn.microsoft.com/en-us/azure/virtual-network/ip-services/public-ip-addresses) | Standard regional support only, not Global-tier home regions, StandardV2 or zone placement. |
 | Bastion `Basic` / `Standard` / `Premium` | Live service-region metadata + [Microsoft's regional SKU support rule](https://learn.microsoft.com/en-us/azure/bastion/bastion-sku-comparison#regional-availability) | These tiers are documented as available wherever Bastion is supported. Developer remains unknown. |
 | Other service-specific SKU APIs | Extracted; automatic standard-catalogue discovery attempted | Nonstandard APIs may require further internal coverage. No usable SKU evidence means unknown, not unavailable. |
+
+**Zonal remarks apply across services**, not just VMs. Compute and generic provider
+SKU checks share restriction handling. Reported zone-only restrictions keep
+regional support green and appear outside the collapsed evidence as **Zonal
+restriction**, with affected zone IDs and Azure's reason code. If zone IDs were
+not returned, the remark says so rather than inventing them. Restrictions for
+other regions are not applied. Location-wide restrictions remain red and
+unrecognized restriction types remain unknown.
+
+This is **regional support only**: requested template zones are not checked
+against the restrictions, and neither zonal eligibility nor physical capacity is
+established. A green resource may therefore still be restricted in its requested
+zone. Quota exhaustion or other unsupported attributes can still make it red.
 
 ## Available quota
 

@@ -393,16 +393,21 @@ class CatalogueTests(unittest.TestCase):
         self.cli.compute = [{"name": "Standard_D2as_v50", "restrictions": []}]
         self.assertEqual(self.catalogue.assess(row(size="Standard_D2as_v5"), "eastus")["status"], "blocked")
 
-    def test_location_restrictions_block_but_zone_restrictions_are_unknown(self):
-        for kind, expected in (("Location", "blocked"), ("Zone", "unknown")):
+    def test_location_restrictions_block_but_zone_restrictions_have_regional_support_with_remarks(self):
+        for kind, expected in (("Location", "blocked"), ("Zone", "passed")):
             with self.subTest(kind=kind):
                 self.cli.compute = [{
                     "name": "Standard_D2as_v5",
                     "restrictions": [{"type": kind, "reasonCode": "NotAvailableForSubscription",
-                                      "restrictionInfo": {"locations": ["eastus"]}}],
+                                      "restrictionInfo": {"locations": ["eastus"], "zones": ["2", "3"]}}],
                 }]
                 catalogue = Catalogue(self.cli, SUBSCRIPTION, app.CliError)
-                self.assertEqual(catalogue.assess(row(), "eastus")["status"], expected)
+                result = catalogue.assess(row(), "eastus")
+                self.assertEqual(result["status"], expected)
+                if kind == "Zone":
+                    self.assertEqual(result["checks"][-1]["zonalRestrictions"], [{
+                        "region": "eastus", "zones": ["2", "3"], "reasonCode": "NotAvailableForSubscription",
+                    }])
 
     def test_missing_catalog_data_and_unsupported_sku_checks_are_unknown(self):
         result = self.catalogue.assess(row(service="Microsoft.ContainerService/managedClusters", sku="Base"), "eastus")
@@ -430,7 +435,7 @@ class CatalogueTests(unittest.TestCase):
         self.assertIn("api-version=2024-01-01", requests[0][requests[0].index("--url") + 1])
         self.assertTrue(all(args[-2:] == ["--subscription", SUBSCRIPTION] for args in self.cli.calls))
 
-    def test_discovered_sku_catalogue_respects_kind_and_unresolved_restrictions(self):
+    def test_discovered_sku_catalogue_respects_kind_and_reports_zonal_restrictions(self):
         entries = [
             {"name": "Standard_LRS", "resourceType": "storageAccounts", "kind": "StorageV2", "locations": ["westus"]},
             {"name": "Standard_LRS", "resourceType": "storageAccounts", "kind": "BlobStorage", "locations": ["eastus"]},
@@ -438,7 +443,36 @@ class CatalogueTests(unittest.TestCase):
         self.cli.provider_skus["Microsoft.Storage"] = {"value": entries}
         self.assertEqual(self.catalogue.sku("Microsoft.Storage/storageAccounts", "Standard_LRS", "eastus", resource_kind="StorageV2")["status"], "blocked")
         entries[0]["restrictions"] = [{"type": "Zone", "values": ["1"]}]
-        self.assertEqual(self.catalogue.sku("Microsoft.Storage/storageAccounts", "Standard_LRS", "westus", resource_kind="StorageV2")["status"], "unknown")
+        result = self.catalogue.sku("Microsoft.Storage/storageAccounts", "Standard_LRS", "westus", resource_kind="StorageV2")
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["zonalRestrictions"][0]["zones"], ["1"])
+
+    def test_zonal_remarks_work_for_new_providers_without_overriding_regional_or_unknown_restrictions(self):
+        self.cli.providers["Contoso.Example"] = ["widgets"]
+        zone = {"type": "Zone", "reasonCode": "NotAvailableForSubscription",
+                "restrictionInfo": {"locations": ["eastus"], "zones": ["2"]}}
+        for restrictions, expected, zonal in (
+            ([zone], "passed", True),
+            ([zone, {"type": "Location", "values": ["eastus"]}], "blocked", True),
+            ([zone, {"type": "Location", "values": ["global"]}], "blocked", True),
+            ([zone, {"type": "Unsupported"}], "unknown", True),
+            ([{**zone, "restrictionInfo": {"locations": ["westus"], "zones": ["2"]}}], "passed", False),
+            ([{"type": "Zone", "values": ["westus"]}], "passed", False),
+            ([{"type": "Zone", "values": ["eastus"]}], "passed", True),
+            ([{"type": "Location", "values": [""]}], "unknown", False),
+            ([{"type": "Zone", "restrictionInfo": None}], "unknown", False),
+        ):
+            with self.subTest(restrictions=restrictions):
+                self.cli.provider_skus["Contoso.Example"] = {"value": [{
+                    "name": "Small", "resourceType": "widgets", "locations": ["eastus"],
+                    "restrictions": restrictions,
+                }]}
+                catalogue = Catalogue(self.cli, SUBSCRIPTION, app.CliError)
+                result = catalogue.sku("Contoso.Example/widgets", "Small", "eastus")
+                self.assertEqual(result["status"], expected)
+                self.assertEqual(bool(result.get("zonalRestrictions")), zonal)
+                if restrictions == [{"type": "Zone", "values": ["eastus"]}]:
+                    self.assertEqual(result["zonalRestrictions"][0]["zones"], [])
 
     def test_generic_sku_errors_and_incomplete_catalogues_never_claim_availability(self):
         entry = {"name": "Standard_LRS", "resourceType": "storageAccounts", "locations": ["eastus"]}
@@ -521,7 +555,9 @@ class CatalogueTests(unittest.TestCase):
 
     def test_zone_numbers_are_not_mistaken_for_location_names(self):
         self.cli.compute[0]["restrictions"] = [{"type": "Zone", "values": ["1", "2"]}]
-        self.assertEqual(self.catalogue.assess(row(), "eastus")["status"], "unknown")
+        result = self.catalogue.assess(row(), "eastus")
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["checks"][-1]["zonalRestrictions"][0]["zones"], ["1", "2"])
 
     def test_documented_skus_require_live_region_support_and_show_their_basis(self):
         for service, sku in (
@@ -643,10 +679,13 @@ class QuotaTests(unittest.TestCase):
                 self.assertEqual(result["quota"]["metrics"][0]["available"], available)
 
     def test_compute_quota_uses_exact_sku_family_and_keeps_shared_values_separate(self):
+        self.cli.compute[0]["restrictions"] = [{"type": "Zone", "restrictionInfo": {"zones": ["2"]}}]
         self.cli.usages["Microsoft.Compute"]["value"][0]["currentValue"] = "20"
         self.cli.usages["Microsoft.Compute"]["value"][2]["currentValue"] = 5
         first = self.assess(row())
         second = self.assess(row(source="other.bicep:vm"))
+        self.assertEqual(first["status"], "passed")
+        self.assertEqual(first["checks"][-1]["zonalRestrictions"][0]["zones"], ["2"])
         metrics = {entry["name"]: entry["available"] for entry in first["quota"]["metrics"]}
         self.assertEqual(metrics, {"cores": 80, "virtualMachines": 25000, "standardDASv5Family": 95})
         self.assertEqual(first["quota"]["metrics"], second["quota"]["metrics"])

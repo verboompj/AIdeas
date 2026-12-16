@@ -123,6 +123,57 @@ class Catalogue:
             return self.check("service", "passed", "Service is listed in this region (or globally).", evidence)
         return self.check("service", "blocked", "Service is not listed in this region.", evidence)
 
+    def restriction_check(self, restrictions, region, kind, name, evidence):
+        if not isinstance(restrictions, list):
+            return self.check(kind, "unknown", f"{name} has an unsupported restrictions response.", evidence)
+        zonal, blocked, unresolved = [], None, False
+        for restriction in restrictions:
+            if not isinstance(restriction, dict):
+                unresolved = True
+                continue
+            restriction_type = restriction.get("type")
+            info = restriction.get("restrictionInfo", {})
+            if not isinstance(restriction_type, str) or not isinstance(info, dict):
+                unresolved = True
+                continue
+            restriction_type = restriction_type.lower()
+            locations = info.get("locations", [])
+            values = restriction.get("values", [])
+            # Zone values may be region names or numeric zone IDs.
+            if not locations and restriction_type == "location":
+                locations = values
+            elif not locations and restriction_type == "zone" and isinstance(values, list) and values:
+                if all(isinstance(value, str) and not value.isdigit() for value in values):
+                    locations = values
+            if not isinstance(locations, list) or any(not isinstance(location, str) or not normalized(location) for location in locations):
+                unresolved = True
+                continue
+            applicable = {normalized(location) for location in locations}
+            if applicable and "global" not in applicable and normalized(region) not in applicable:
+                continue
+            reason = restriction.get("reasonCode")
+            reason = reason if isinstance(reason, str) and reason else "Reason not reported"
+            if restriction_type == "location":
+                blocked = reason
+            elif restriction_type == "zone":
+                zones = info.get("zones")
+                if not isinstance(zones, list) or not zones or any(not isinstance(zone, str) or not zone for zone in zones):
+                    zones = [value for value in values if isinstance(value, str) and value.isdigit()] if isinstance(values, list) else []
+                zonal.append({"region": region, "zones": sorted(set(zones)), "reasonCode": reason})
+            else:
+                unresolved = True
+        if blocked:
+            result = self.check(kind, "blocked", f"{name} has a location/subscription restriction: {blocked}.", evidence)
+        elif unresolved:
+            result = self.check(kind, "unknown", f"{name} has restrictions that could not be interpreted.", evidence)
+        elif zonal:
+            result = self.check(kind, "passed", f"{name} is listed regionally with zonal restrictions. See the zonal remarks; requested-zone placement and zonal capacity are not verified.", evidence)
+        else:
+            return None
+        if zonal:
+            result["zonalRestrictions"] = zonal
+        return result
+
     def compute_size(self, size, region):
         evidence = (
             f"Azure CLI: az vm list-skus --subscription {self.subscription} --location {region} "
@@ -136,19 +187,9 @@ class Catalogue:
         match = next((sku for sku in skus if sku.get("name", "").lower() == size.lower()), None)
         if not match:
             return self.check("size", "blocked", f"{size} is not listed for this subscription/region.", evidence)
-        has_zone_restrictions = False
-        for restriction in match.get("restrictions", []):
-            kind = restriction.get("type", "").lower()
-            locations = restriction.get("restrictionInfo", {}).get("locations", [])
-            if not locations and kind == "location":
-                locations = restriction.get("values", [])
-            applies = not locations or normalized(region) in {normalized(location) for location in locations}
-            if kind == "location" and applies:
-                return self.check("size", "blocked", f"{size} has a location/subscription restriction: {restriction.get('reasonCode', 'restricted')}.", evidence)
-            if kind == "zone" and applies:
-                has_zone_restrictions = True
-        if has_zone_restrictions:
-            return self.check("size", "unknown", f"{size} is listed but has zone restrictions; placement within the region is not established.", evidence)
+        restricted = self.restriction_check(match.get("restrictions", []), region, "size", size, evidence)
+        if restricted:
+            return restricted
         return self.check("size", "passed", f"{size} is listed without reported regional/subscription restrictions.", evidence)
 
     def documented_sku(self, service, sku, region, tier):
@@ -256,8 +297,12 @@ class Catalogue:
         ]
         if not supported:
             return self.check("sku", "blocked", f"{sku} is not listed for {service} in this region.", evidence)
-        if any(item.get("restrictions") for item in supported):
-            return self.check("sku", "unknown", f"{sku} is listed with restrictions that have not been resolved.", evidence)
+        restricted = self.restriction_check(
+            [restriction for item in supported for restriction in item.get("restrictions", [])],
+            region, "sku", sku, evidence,
+        )
+        if restricted:
+            return restricted
         return self.check("sku", "passed", f"{sku} is listed for this resource type and region. Quota is reported separately; live capacity is not established.", evidence)
 
     def sku(self, service, sku, region, tier=None, platform=None, resource_kind=None):

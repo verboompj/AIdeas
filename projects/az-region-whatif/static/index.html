@@ -27,7 +27,7 @@
       <button id="retry-job" class="secondary" type="button" hidden>Retry result check</button>
       <dl class="dashboard-totals" aria-label="Target region service totals">
         <div class="summary-card"><dt>Discovered configurations</dt><dd id="total-services">0</dd></div>
-        <div class="summary-card summary-passed"><dt>Green · Supported (see quota)</dt><dd id="total-passed">0</dd></div>
+        <div class="summary-card summary-passed"><dt>Green · Supported (see remarks)</dt><dd id="total-passed">0</dd></div>
         <div class="summary-card summary-unknown"><dt>Orange · Unknown / unchecked</dt><dd id="total-unknown">0</dd></div>
         <div class="summary-card summary-blocked"><dt>Red · Unavailable / exhausted</dt><dd id="total-blocked">0</dd></div>
       </dl>
@@ -45,7 +45,7 @@
         <summary>Region summaries and raw evidence</summary>
         <div id="results" class="results"></div>
       </details>
-      <div class="result-key"><strong>Traffic-light key</strong><p><span class="key-dot passed"></span> Green: checked support attributes pass, with no confirmed quota exhaustion. Unverifiable quota is labeled <strong>Quota not verified</strong> and does not prevent green.<br><span class="key-dot unknown"></span> Orange: support or source inventory is unknown, unchecked or incomplete.<br><span class="key-dot blocked"></span> Red: unavailable/restricted, or a matched quota is exhausted.</p><p>Available quota = limit minus used, floored at zero. Shared quotas repeat across resources: do not add them together. Requested quantities and all service-specific limits are not evaluated. Green is not proof of quota headroom, live capacity or deployment readiness.</p><p><strong>CLI + Microsoft docs</strong> labels catalogue support based on a live service-region check plus a reviewed Microsoft SKU rule. Quota is a separate live read. Unsupported SKUs and unfetched modules remain orange. No parameter, RBAC or deployment validation is performed.</p></div>
+      <div class="result-key"><strong>Traffic-light key</strong><p><span class="key-dot passed"></span> Green: checked regional support passes, with no confirmed quota exhaustion. Zone-only restrictions stay green with a visible <strong>Zonal restriction</strong> remark. Unverifiable quota is labeled <strong>Quota not verified</strong> and does not prevent green.<br><span class="key-dot unknown"></span> Orange: regional support or source inventory is unknown, unchecked or incomplete.<br><span class="key-dot blocked"></span> Red: region-wide unavailability/restrictions, or a matched quota is exhausted.</p><p>Available quota = limit minus used, floored at zero. Shared quotas repeat across resources: do not add them together. Requested quantities and all service-specific limits are not evaluated. Green is not proof of eligibility in a requested zone, quota headroom, live capacity or deployment readiness.</p><p><strong>CLI + Microsoft docs</strong> labels catalogue support based on a live service-region check plus a reviewed Microsoft SKU rule. Quota is a separate live read. Unsupported SKUs and unfetched modules remain orange. No parameter, RBAC or deployment validation is performed.</p></div>
     </section>
 
     <div class="workspace" id="configuration">

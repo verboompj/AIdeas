@@ -30,7 +30,7 @@ MAX_FILES = 500
 SOURCE_EXTENSIONS = {".bicep", ".bicepparam", ".json"}
 IGNORED_DIRS = {".git", ".local", ".terraform", "node_modules", ".venv", "venv"}
 CAPACITY_NOTE = "Live allocation capacity is not exposed or guaranteed by these catalog checks."
-CATALOGUE_NOTE = "Automatic service-region checks, provider SKU catalogue discovery and Compute/App Service lookups. Labeled Microsoft documentation rules supplement selected SKUs. Missing or unsupported Azure evidence remains unknown; no per-service setup is required."
+CATALOGUE_NOTE = "Automatic service-region checks, provider SKU catalogue discovery and Compute/App Service lookups. Zone-only restrictions are regional passes with visible zonal remarks, not verified zonal placement. Labeled Microsoft documentation rules supplement selected SKUs. Missing or unsupported Azure evidence remains unknown; no per-service setup is required."
 QUOTA_NOTE = "Live subscription/region usage and limits where Azure exposes a usable counter. Available = max(limit - used, 0). Supported services may be green with 'Quota not verified'; this does not establish quota headroom. Shared quotas are not additive; requested quantities and service-specific constraints remain unverified."
 
 
@@ -304,7 +304,7 @@ class Application:
                 result = {
                     "region": region, "status": status,
                     "summary": {
-                        "passed": "Checked regional attributes are supported. Quota headroom is shown where verified; other services are marked 'Quota not verified'. This does not establish deployment capacity or requested-quantity fit.",
+                        "passed": "Checked regional attributes are supported; review any zonal restrictions. Quota headroom is shown where verified; other services are marked 'Quota not verified'. This does not establish zonal eligibility, deployment capacity or requested-quantity fit.",
                         "blocked": "A checked attribute is unavailable/restricted or a matched quota counter is exhausted.",
                         "unknown": "Some regional support or source-inventory evidence could not be verified; see the individual checks.",
                     }[status],
