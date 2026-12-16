@@ -280,7 +280,7 @@ class Inventory:
             region_source = "unresolved"
         unique = {}
         for item in self.services:
-            key = tuple(item[field] for field in ("service", "sku", "skuTier", "size", "location", "source"))
+            key = tuple(item[field] for field in ("service", "sku", "skuTier", "size", "location", "source", "kind", "platform"))
             unique[key] = item
         return {
             "services": list(unique.values()), "warnings": self.warnings,
@@ -294,7 +294,29 @@ class Inventory:
             body = {}
         location = evaluate(body.get("location"))
         properties = evaluate(body.get("properties"))
+        properties_unresolved = "properties" in body and not isinstance(properties, dict)
         properties = properties if isinstance(properties, dict) else {}
+        kind = evaluate(body.get("kind"))
+        platform = None
+        if service.lower() == "microsoft.web/serverfarms":
+            reserved = evaluate(properties.get("reserved"))
+            hyperv = evaluate(properties.get("hyperV", properties.get("isXenon")))
+            unresolved = (
+                properties_unresolved
+                or ("kind" in body and not isinstance(kind, str))
+                or ("reserved" in properties and not isinstance(reserved, bool))
+                or (("hyperV" in properties or "isXenon" in properties) and not isinstance(hyperv, bool))
+            )
+            kinds = {part.strip().lower() for part in kind.split(",")} if isinstance(kind, str) else set()
+            linux = reserved is True or "linux" in kinds
+            container = hyperv is True or "windowscontainer" in kinds
+            if not unresolved and not (linux and container):
+                if container:
+                    platform = "windows-container"
+                elif linux:
+                    platform = "linux"
+                elif not external:
+                    platform = "windows"
         raw_sku = body.get("sku", body.get("skuName", properties.get("sku")))
         if raw_sku is None:
             aliases = {
@@ -339,6 +361,8 @@ class Inventory:
         notes = []
         if external:
             notes.append("External module internals/defaults are not expanded; only declared inputs are checked.")
+        if "kind" in body and not isinstance(kind, str):
+            notes.append("The resource kind expression is unresolved.")
         if raw_sku is not None and not isinstance(sku, str):
             notes.append("The SKU expression is unresolved.")
         if raw_tier is not None and not isinstance(tier, str):
@@ -354,6 +378,7 @@ class Inventory:
                 "service": service, "sku": sku if isinstance(sku, str) else None,
                 "skuTier": tier if isinstance(tier, str) else None,
                 "size": size, "location": location if isinstance(location, str) else None,
+                "kind": kind if isinstance(kind, str) else None, "platform": platform,
                 "source": source, "notes": notes,
             })
 

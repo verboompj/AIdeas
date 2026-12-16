@@ -414,7 +414,8 @@
 
   function skuLabel(service) {
     const name = inventoryValue(service.sku);
-    return service.skuTier ? `${name} (${service.skuTier} tier)` : name;
+    const sku = service.skuTier ? `${name} (${service.skuTier} tier)` : name;
+    return service.platform ? `${sku} · ${service.platform} workers` : sku;
   }
 
   function statusKind(status) {
@@ -427,7 +428,7 @@
   }
 
   function serviceKey(service) {
-    return JSON.stringify(["service", "sku", "skuTier", "size", "location", "source"].map((key) => service[key] ?? null));
+    return JSON.stringify(["service", "sku", "skuTier", "size", "location", "source", "kind", "platform"].map((key) => service[key] ?? null));
   }
 
   function runMatchesInputs() {

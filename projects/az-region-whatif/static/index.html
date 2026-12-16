@@ -70,6 +70,7 @@
         <section class="panel" aria-labelledby="source-heading">
           <div class="section-heading"><span class="step">02</span><h2 id="source-heading">Choose your infrastructure</h2></div>
           <p class="hint">Bicep and ARM JSON templates are supported, with JSON or <code>.bicepparam</code> parameter files. Terraform is not supported yet.</p>
+          <p class="hint">Services, SKUs, sizes and locations are discovered automatically; no per-service setup is required. The app selects built-in checks and discovers provider SKU catalogues. Azure does not expose a universal SKU or capacity API, so missing evidence remains orange.</p>
           <p class="hint">No compiler or Bicep restore is needed. Source is inspected without executing it; unfetched modules and unresolved service, SKU, size or location expressions remain unknown.</p>
           <div class="field">
             <label for="source-path">Local repository, folder or file</label>

@@ -1,6 +1,7 @@
 """Subscription-scoped, read-only regional availability checks."""
 
 import re
+from urllib.parse import urlsplit
 
 
 REGIONAL_SKU_RULES = {
@@ -137,30 +138,124 @@ class Catalogue:
             "basis": "documentation", "documentation": documentation,
         }
 
-    def sku(self, service, sku, region, tier=None):
-        if service.lower() in REGIONAL_SKU_RULES:
-            return self.documented_sku(service, sku, region, tier)
-        if service.lower() != "microsoft.storage/storageaccounts":
-            return self.check("sku", "unknown", f"No SKU-specific availability adapter for {service}; service availability alone does not verify {sku}.", "Not checked")
-        evidence = (
-            f"Azure CLI: az rest --method get --subscription {self.subscription} --url "
-            f"/subscriptions/{self.subscription}/providers/Microsoft.Storage/skus?api-version=2023-05-01; "
-            f"SKU locations compared with {region}"
+    def appservice_sku(self, sku, region, platform):
+        worker_flags = {
+            "windows": [],
+            "linux": ["--linux-workers-enabled"],
+            "windows-container": ["--hyperv-workers-enabled"],
+        }
+        if platform not in worker_flags:
+            return self.check("sku", "unknown", "The App Service worker platform could not be resolved from kind/reserved/hyperV; a Windows-only lookup would not verify this plan.", "Source inventory")
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", sku):
+            return self.check("sku", "unknown", "The App Service SKU is not a literal SKU name.", "Source inventory; no App Service query was made")
+        command = ["appservice", "list-locations", "--sku", sku.upper(), *worker_flags[platform]]
+        evidence = f"Azure CLI: az {' '.join(command)} --subscription {self.subscription}; compared with {region}"
+        try:
+            locations = self.query(("appservice-skus", sku.upper(), platform), command)
+        except self.cli_error as exc:
+            return self.check("sku", "unknown", str(exc), evidence)
+        if not isinstance(locations, list) or not locations or any(
+            not isinstance(item, dict) or not isinstance(item.get("name"), str) or not normalized(item["name"])
+            for item in locations
+        ):
+            return self.check("sku", "unknown", "App Service returned an empty or unsupported SKU/worker-region catalogue.", evidence)
+        supported = normalized(region) in {normalized(item["name"]) for item in locations}
+        message = (
+            f"{sku} ({platform} workers) is {'listed' if supported else 'not listed'} in {region} "
+            "by the subscription-scoped App Service SKU/location lookup. "
+            "This is regional offering evidence, not quota or live allocation capacity."
         )
-        response = self.query(
-            ("storage-skus",),
-            ["rest", "--method", "get", "--url",
-             f"/subscriptions/{self.subscription}/providers/Microsoft.Storage/skus?api-version=2023-05-01"],
-        )
-        if not isinstance(response, dict) or not isinstance(response.get("value"), list) or response.get("nextLink"):
-            return self.check("sku", "unknown", "Storage SKU catalog response was incomplete or unsupported.", evidence)
-        matches = [item for item in response["value"] if item.get("name", "").lower() == sku.lower() and item.get("resourceType", "").lower() == "storageaccounts"]
-        supported = [item for item in matches if normalized(region) in {normalized(location) for location in item.get("locations", [])}]
+        return self.check("sku", "passed" if supported else "blocked", message, evidence)
+
+    def provider_sku(self, service, sku, region, resource_kind=None):
+        if "/" not in service or service.startswith("module:"):
+            return self.check("sku", "unknown", "The resource provider could not be identified for automatic SKU discovery.", "Source inventory")
+        namespace, resource_type = service.split("/", 1)
+        provider = self.query(("provider", namespace.lower()), ["provider", "show", "--namespace", namespace])
+        entries = provider.get("resourceTypes", []) if isinstance(provider, dict) else []
+        if not isinstance(entries, list) or any(not isinstance(item, dict) for item in entries):
+            return self.check("sku", "unknown", "Azure returned unsupported provider metadata for automatic SKU discovery.", "Azure provider metadata")
+        metadata = next((item for item in entries if item.get("resourceType", "").lower() == "skus"), None)
+        if metadata is None:
+            metadata = next((item for item in entries if item.get("resourceType", "").lower() == resource_type.lower()), {})
+        advertised_versions = metadata.get("apiVersions")
+        advertised_versions = advertised_versions if isinstance(advertised_versions, list) else []
+        versions = sorted((
+            version for version in advertised_versions
+            if isinstance(version, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}(?:-preview)?", version)
+        ), reverse=True)
+        version = next((value for value in versions if not value.endswith("-preview")), versions[0] if versions else None)
+        if not version:
+            return self.check("sku", "unknown", f"Azure provider metadata supplied no API version for automatic SKU discovery; regional service support alone cannot verify {sku}.", f"Azure CLI: az provider show --namespace {namespace} --subscription {self.subscription}")
+        path = f"/subscriptions/{self.subscription}/providers/{namespace}/skus"
+        url = f"{path}?api-version={version}"
+        evidence = f"Azure CLI: az rest --method get --url {url} --subscription {self.subscription}; exact resource type, SKU and locations compared with {region}"
+        items = []
+        visited = set()
+        for _ in range(20):
+            visited.add(url)
+            try:
+                response = self.query(("provider-skus", namespace.lower(), url), ["rest", "--method", "get", "--url", url])
+            except self.cli_error as exc:
+                return self.check("sku", "unknown", f"Automatic SKU catalogue discovery could not verify {sku}. Azure reported: {exc}", evidence)
+            if not isinstance(response, dict) or not isinstance(response.get("value"), list):
+                return self.check("sku", "unknown", "The provider SKU catalogue has an unsupported response shape.", evidence)
+            items.extend(response["value"])
+            next_link = response.get("nextLink")
+            if next_link is None or next_link == "":
+                break
+            if not isinstance(next_link, str):
+                return self.check("sku", "unknown", "The provider SKU catalogue has an invalid continuation link.", evidence)
+            try:
+                next_page = urlsplit(next_link)
+            except ValueError:
+                return self.check("sku", "unknown", "The provider SKU catalogue has an invalid continuation URL.", evidence)
+            if next_page.scheme not in {"", "https"} or next_page.path.lower() != path.lower() or next_page.fragment:
+                return self.check("sku", "unknown", "The provider SKU catalogue continuation is outside the discovered collection; results are incomplete.", evidence)
+            # Keep continuation requests on the CLI's Azure cloud, never on a supplied host.
+            url = next_page.path + (f"?{next_page.query}" if next_page.query else "")
+            if url in visited:
+                return self.check("sku", "unknown", "The provider SKU catalogue repeated a page; results are incomplete.", evidence)
+        else:
+            return self.check("sku", "unknown", "The provider SKU catalogue exceeded the pagination limit; results are incomplete.", evidence)
+        if not items or any(
+            not isinstance(item, dict)
+            or not isinstance(item.get("name"), str)
+            or not item["name"].strip()
+            or not isinstance(item.get("resourceType"), str)
+            or not item["resourceType"].strip()
+            or not isinstance(item.get("locations"), list)
+            or not item["locations"]
+            or any(not isinstance(location, str) or not normalized(location) for location in item["locations"])
+            or ("restrictions" in item and not isinstance(item["restrictions"], list))
+            for item in items
+        ):
+            return self.check("sku", "unknown", "Azure returned no complete, resource-type-qualified SKU/location catalogue; regional service support alone is insufficient.", evidence)
+        typed = [item for item in items if item["resourceType"].lower() in {resource_type.lower(), service.lower()}]
+        if not typed:
+            return self.check("sku", "unknown", "The discovered SKU catalogue does not identify this resource type.", evidence)
+        if resource_kind:
+            if any(not isinstance(item.get("kind"), str) for item in typed):
+                return self.check("sku", "unknown", "The SKU catalogue does not qualify the configured resource kind.", evidence)
+            typed = [item for item in typed if item["kind"].lower() == resource_kind.lower()]
+            if not typed:
+                return self.check("sku", "unknown", "The SKU catalogue does not identify the configured resource kind.", evidence)
+        supported = [
+            item for item in typed if item["name"].lower() == sku.lower()
+            and {normalized(region), "global"} & {normalized(location) for location in item["locations"]}
+        ]
         if not supported:
-            return self.check("sku", "blocked", f"{sku} is not listed for storage accounts in this region.", evidence)
+            return self.check("sku", "blocked", f"{sku} is not listed for {service} in this region.", evidence)
         if any(item.get("restrictions") for item in supported):
             return self.check("sku", "unknown", f"{sku} is listed with restrictions that have not been resolved.", evidence)
-        return self.check("sku", "passed", f"{sku} is listed for this region.", evidence)
+        return self.check("sku", "passed", f"{sku} is listed for this resource type and region. Quota and live capacity were not checked.", evidence)
+
+    def sku(self, service, sku, region, tier=None, platform=None, resource_kind=None):
+        if service.lower() == "microsoft.web/serverfarms":
+            return self.appservice_sku(sku, region, platform)
+        if service.lower() in REGIONAL_SKU_RULES:
+            return self.documented_sku(service, sku, region, tier)
+        return self.provider_sku(service, sku, region, resource_kind)
 
     def assess(self, item, region):
         checks = []
@@ -179,7 +274,7 @@ class Catalogue:
                 checks.append(self.check("size", "unknown", "Size-specific catalog is not supported for this service.", "Not checked"))
         if item["sku"]:
             try:
-                checks.append(self.sku(item["service"], item["sku"], region, item.get("skuTier")))
+                checks.append(self.sku(item["service"], item["sku"], region, item.get("skuTier"), item.get("platform"), item.get("kind")))
             except self.cli_error as exc:
                 checks.append(self.check("sku", "unknown", str(exc), "Azure catalog request failed"))
         unresolved = [

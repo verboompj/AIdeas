@@ -29,7 +29,7 @@ MAX_FILES = 500
 SOURCE_EXTENSIONS = {".bicep", ".bicepparam", ".json"}
 IGNORED_DIRS = {".git", ".local", ".terraform", "node_modules", ".venv", "venv"}
 CAPACITY_NOTE = "Live allocation capacity is not exposed or guaranteed by these catalog checks."
-CATALOGUE_NOTE = "Live regional metadata, Compute sizes and Storage SKUs; labeled Microsoft documentation rules for selected Log Analytics, Public IP and Bastion SKUs. Other SKU checks remain unknown."
+CATALOGUE_NOTE = "Automatic service-region checks, provider SKU catalogue discovery and Compute/App Service lookups. Labeled Microsoft documentation rules supplement selected SKUs. Missing or unsupported Azure evidence remains unknown; no per-service setup is required."
 
 
 class AppError(Exception):

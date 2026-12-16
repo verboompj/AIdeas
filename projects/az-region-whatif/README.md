@@ -37,6 +37,8 @@ Show service / SKU / tier / size / configured location inventory
                     |
 Infer target region; allow manual override
                     |
+Automatically select checks and discover provider SKU catalogues
+                    |
 Query subscription-scoped Azure catalogues for each candidate region
                     |
 Report individual checks, evidence, blockers and unknowns
@@ -93,18 +95,36 @@ template. Files on disk are never changed.
 
 ## What is actually checked?
 
+**No per-service configuration is required.** Resource discovery is not limited
+to a service allowlist: each identified resource type gets a live provider/region
+check. The engine selects built-in lookups where APIs differ and otherwise
+automatically attempts the provider's standard subscription-level `/skus`
+collection. It uses advertised API versions, preferring a stable SKU-collection
+version, or the resource-type version when no SKU collection is advertised.
+SKU catalogues are not always advertised in provider metadata, so the latter
+is a read-only discovery probe, not proof that the endpoint exists.
+
+There is **no universal Azure SKU, quota or live-capacity API**. Automatic
+discovery does not mean every service's SKU can be verified. Missing endpoints,
+unsupported response shapes and resource-specific eligibility APIs remain
+explicitly unknown; they never request manual service configuration or turn
+service-only evidence into SKU support.
+
 | Attribute | Evidence | Limits |
 | --- | --- | --- |
 | Service region | `az provider show --namespace ... --subscription ...`, resource-type locations | Empty metadata is unknown. A globally listed service is allowed. |
 | Compute size | `az vm list-skus --location ... --size ... --resource-type virtualMachines --all --subscription ...` | Exact name match, subscription/location restrictions. Zone restrictions remain unknown. Also checks VM sizes declared for AKS pools; not AKS-specific eligibility. |
-| Storage SKU | Subscription-specific `Microsoft.Storage/skus` REST API | Matches storage-account SKU and region. Unresolved restrictions or incomplete responses remain unknown. |
+| Provider SKU, including Storage | Automatically discovered subscription-specific provider `/skus` REST collection | Requires exact resource type, SKU and region, plus resource kind when specified. Follows up to 20 pages within the same collection. Empty/unqualified/incomplete responses and unresolved restrictions remain unknown. |
+| App Service Plan SKU | `az appservice list-locations --sku ... --subscription ...`, filtered for Linux or Windows-container workers when applicable | Worker platform is inferred from Bicep/ARM `kind`, `reserved` and `hyperV`/`isXenon`; omitted flags use the Windows default for direct resources. Unresolved platform and unsupported CLI SKU values remain unknown. Regional offering evidence, not subscription quota or allocation capacity. |
 | Log Analytics `PerGB2018` | Live service-region metadata + [Microsoft's workspace creation guidance](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/quick-create-workspace) | Documented default pay-as-you-go tier. Legacy/other tiers remain unknown. |
 | Public IP `Standard`, Regional tier | Live service-region metadata + [Microsoft's Public IP SKU guidance](https://learn.microsoft.com/en-us/azure/virtual-network/ip-services/public-ip-addresses) | Standard regional support only, not Global-tier home regions, StandardV2 or zone placement. |
 | Bastion `Basic` / `Standard` / `Premium` | Live service-region metadata + [Microsoft's regional SKU support rule](https://learn.microsoft.com/en-us/azure/bastion/bastion-sku-comparison#regional-availability) | These tiers are documented as available wherever Bastion is supported. Developer remains unknown. |
-| Other service SKUs | Extracted and shown | No supported live catalogue or documented rule yet; explicitly unknown. |
+| Other service-specific SKU APIs | Extracted; automatic standard-catalogue discovery attempted | Nonstandard APIs may require further internal coverage. No usable SKU evidence means unknown, not unavailable. |
 
 Azure locations are also fetched using an explicit-subscription ARM REST request.
 Catalogue responses and failures are cached within a comparison job.
+Continuation links are constrained to the discovered collection; requests stay
+on the Azure cloud used by CLI even when a link contains a different host.
 Documentation rules apply only when `az account show --subscription ...`
 confirms Azure public cloud (`AzureCloud`) and the live service-region check
 passes. They cannot turn missing metadata, denied reads or an unavailable
@@ -132,6 +152,9 @@ recommendations. This deliberately replaces the earlier provider-preflight flow.
   including paths such as `modules/network.bicep` without a `./` prefix.
   It resolves simple literals, parameter/variable references, object properties
   and simple pool loops. Unknown expressions remain unknown.
+- Resource kind and App Service worker-platform hints are extracted automatically
+  because they affect which SKU offering is being checked. No platform form or
+  per-service configuration is needed.
 - A bounded set of AVM resource-module references is recognized from their
   declared inputs. No external module is fetched, restored or executed.
   Unexpanded internals/defaults are explicitly unknown.

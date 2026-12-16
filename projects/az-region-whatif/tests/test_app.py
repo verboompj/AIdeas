@@ -216,6 +216,57 @@ resource vm 'Microsoft.Compute/virtualMachines@x' = {
         result = Inventory(self.root).read("main.json")
         self.assertEqual(result["services"][0]["sku"], "Standard_LRS")
 
+    def test_discovers_unlisted_resource_types_and_kind_without_service_configuration(self):
+        self.write("main.bicep", """
+param requestedSku string = 'Small'
+resource widget 'Contoso.Example/widgets@2024-01-01' = {
+ location: 'eastus'
+ kind: 'Regional'
+ sku: { name: requestedSku }
+}
+""")
+        item = Inventory(self.root).read("main.bicep")["services"][0]
+        self.assertEqual((item["service"], item["sku"], item["kind"]), ("Contoso.Example/widgets", "Small", "Regional"))
+        self.assertEqual(item["notes"], [])
+
+    def test_appservice_worker_platform_is_extracted_without_additional_inputs(self):
+        self.write("main.bicep", """
+param unknownPlatform bool
+param unknownProperties object
+resource linux 'Microsoft.Web/serverfarms@2023-12-01' = {
+ kind: 'linux'
+ sku: { name: 'B1', tier: 'Basic' }
+ properties: { reserved: true }
+}
+resource windows 'Microsoft.Web/serverfarms@2023-12-01' = { sku: { name: 'B1' } }
+resource container 'Microsoft.Web/serverfarms@2023-12-01' = {
+ sku: { name: 'P1v3' }
+ properties: { hyperV: true }
+}
+resource unresolved 'Microsoft.Web/serverfarms@2023-12-01' = {
+ sku: { name: 'B1' }
+ properties: { reserved: unknownPlatform }
+}
+resource unresolvedProperties 'Microsoft.Web/serverfarms@2023-12-01' = {
+ sku: { name: 'B1' }
+ properties: unknownProperties
+}
+module external 'br/public:avm/res/web/serverfarm:0.1.0' = {
+ name: 'external'
+ params: { skuName: 'B1' }
+}
+""")
+        items = Inventory(self.root).read("main.bicep")["services"]
+        self.assertEqual([item["platform"] for item in items], ["linux", "windows", "windows-container", None, None, None])
+        self.write("main.json", json.dumps({
+            "parameters": {"linux": {"defaultValue": True}},
+            "resources": [{
+                "type": "Microsoft.Web/serverfarms", "sku": {"name": "B1"},
+                "properties": {"reserved": "[parameters('linux')]"},
+            }],
+        }))
+        self.assertEqual(Inventory(self.root).read("main.json")["services"][0]["platform"], "linux")
+
 
 class FakeCli:
     def __init__(self):
@@ -224,6 +275,23 @@ class FakeCli:
         self.failure = None
         self.provider_locations = ["East US"]
         self.cloud = "AzureCloud"
+        self.providers = {
+            "Microsoft.Compute": ["virtualMachines"],
+            "Microsoft.Storage": ["storageAccounts"],
+            "Microsoft.ContainerService": ["managedClusters"],
+            "Microsoft.OperationalInsights": ["workspaces"],
+            "Microsoft.Network": ["publicIPAddresses", "bastionHosts"],
+            "Microsoft.Web": ["serverfarms"],
+        }
+        self.provider_versions = ["2023-05-01"]
+        self.provider_skus = {
+            "Microsoft.Storage": {"value": [{
+                "name": "Standard_LRS", "resourceType": "storageAccounts",
+                "locations": ["eastus"], "kind": "StorageV2",
+            }]},
+        }
+        self.pages = {}
+        self.appservice_locations = [{"name": "East US"}]
 
     def run(self, args):
         self.calls.append(args)
@@ -235,25 +303,30 @@ class FakeCli:
             if self.failure:
                 raise self.failure
             namespace = args[args.index("--namespace") + 1]
-            types = {
-                "Microsoft.Compute": ["virtualMachines"],
-                "Microsoft.Storage": ["storageAccounts"],
-                "Microsoft.ContainerService": ["managedClusters"],
-                "Microsoft.OperationalInsights": ["workspaces"],
-                "Microsoft.Network": ["publicIPAddresses", "bastionHosts"],
-            }
             return {"resourceTypes": [
-                {"resourceType": kind, "locations": self.provider_locations}
-                for kind in types.get(namespace, ["unknown"])
+                {"resourceType": kind, "locations": self.provider_locations, "apiVersions": self.provider_versions}
+                for kind in self.providers.get(namespace, ["unknown"])
             ]}
         if args[:2] == ["vm", "list-skus"]:
             return self.compute
+        if args[:2] == ["appservice", "list-locations"]:
+            if isinstance(self.appservice_locations, Exception):
+                raise self.appservice_locations
+            return self.appservice_locations
         if args[:3] == ["rest", "--method", "get"]:
             url = args[args.index("--url") + 1]
+            if url in self.pages:
+                return self.pages[url]
             if "/locations?" in url:
                 return {"value": [{"name": "eastus"}, {"name": "westus"}]}
-            if "/Microsoft.Storage/skus?" in url:
-                return {"value": [{"name": "Standard_LRS", "resourceType": "storageAccounts", "locations": ["eastus"]}]}
+            if "/skus?" in url:
+                namespace = url.split("/providers/")[1].split("/")[0]
+                if namespace not in self.provider_skus:
+                    raise app.CliError("No SKU catalogue at the discovered endpoint")
+                response = self.provider_skus[namespace]
+                if isinstance(response, Exception):
+                    raise response
+                return response
         raise AssertionError(f"Unexpected command (no compilation/deployment calls allowed): {args}")
 
     def status(self):
@@ -304,6 +377,97 @@ class CatalogueTests(unittest.TestCase):
         storage = row(service="Microsoft.Storage/storageAccounts", size=None, sku="Standard_LRS")
         self.assertEqual(self.catalogue.assess(storage, "eastus")["status"], "passed")
         self.assertEqual(self.catalogue.assess({**storage, "sku": "Premium_LRS"}, "eastus")["status"], "blocked")
+
+    def test_new_provider_uses_automatic_sku_discovery_and_exact_resource_type(self):
+        self.cli.providers["Contoso.Example"] = ["widgets", "gadgets", "skus"]
+        self.cli.provider_versions = ["2025-01-01-preview", "2024-01-01", "2023-01-01"]
+        self.cli.provider_skus["Contoso.Example"] = {"value": [
+            {"name": "Small", "resourceType": "widgets", "locations": ["East US"]},
+            {"name": "Small", "resourceType": "gadgets", "locations": ["West US"]},
+        ]}
+        item = row(service="Contoso.Example/widgets", sku="Small", size=None)
+        self.assertEqual(self.catalogue.assess(item, "eastus")["status"], "passed")
+        self.assertEqual(self.catalogue.sku(item["service"], "Small", "westus")["status"], "blocked")
+        self.assertEqual(self.catalogue.sku("Contoso.Example/gadgets", "Small", "eastus")["status"], "blocked")
+        requests = [args for args in self.cli.calls if args[0] == "rest"]
+        self.assertEqual(len(requests), 1)
+        self.assertIn("api-version=2024-01-01", requests[0][requests[0].index("--url") + 1])
+        self.assertTrue(all(args[-2:] == ["--subscription", SUBSCRIPTION] for args in self.cli.calls))
+
+    def test_discovered_sku_catalogue_respects_kind_and_unresolved_restrictions(self):
+        entries = [
+            {"name": "Standard_LRS", "resourceType": "storageAccounts", "kind": "StorageV2", "locations": ["westus"]},
+            {"name": "Standard_LRS", "resourceType": "storageAccounts", "kind": "BlobStorage", "locations": ["eastus"]},
+        ]
+        self.cli.provider_skus["Microsoft.Storage"] = {"value": entries}
+        self.assertEqual(self.catalogue.sku("Microsoft.Storage/storageAccounts", "Standard_LRS", "eastus", resource_kind="StorageV2")["status"], "blocked")
+        entries[0]["restrictions"] = [{"type": "Zone", "values": ["1"]}]
+        self.assertEqual(self.catalogue.sku("Microsoft.Storage/storageAccounts", "Standard_LRS", "westus", resource_kind="StorageV2")["status"], "unknown")
+
+    def test_generic_sku_errors_and_incomplete_catalogues_never_claim_availability(self):
+        entry = {"name": "Standard_LRS", "resourceType": "storageAccounts", "locations": ["eastus"]}
+        base = f"/subscriptions/{SUBSCRIPTION}/providers/Microsoft.Storage/skus?api-version=2023-05-01"
+        for response in (
+            {"value": []}, {"skus": [entry]}, {"value": [None]},
+            {"value": [{**entry, "locations": []}]},
+            {"value": [{**entry, "resourceType": None}]},
+            {"value": [{**entry, "restrictions": {}}]},
+            {"value": [entry], "nextLink": base},
+            {"value": [entry], "nextLink": "https://[invalid"},
+            {"value": [entry], "nextLink": "/different/collection?skip=1"},
+            app.CliError("SKU read denied"),
+        ):
+            with self.subTest(response=response):
+                self.cli.provider_skus["Microsoft.Storage"] = response
+                catalogue = Catalogue(self.cli, SUBSCRIPTION, app.CliError)
+                result = catalogue.sku("Microsoft.Storage/storageAccounts", "Standard_LRS", "eastus")
+                self.assertEqual(result["status"], "unknown")
+                if isinstance(response, app.CliError):
+                    self.assertIn("SKU read denied", result["message"])
+                    self.assertIn(base, result["evidence"])
+
+    def test_provider_sku_pagination_stays_in_the_selected_azure_cloud(self):
+        base = f"/subscriptions/{SUBSCRIPTION}/providers/Microsoft.Storage/skus"
+        entry = {"name": "Standard_LRS", "resourceType": "storageAccounts", "locations": ["westus"]}
+        self.cli.provider_skus["Microsoft.Storage"] = {
+            "value": [entry],
+            "nextLink": f"https://unrelated.example{base}?api-version=2023-05-01&skip=1",
+        }
+        self.cli.pages[f"{base}?api-version=2023-05-01&skip=1"] = {
+            "value": [{**entry, "locations": ["eastus"]}],
+        }
+        self.assertEqual(self.catalogue.sku("Microsoft.Storage/storageAccounts", "Standard_LRS", "eastus")["status"], "passed")
+        urls = [args[args.index("--url") + 1] for args in self.cli.calls if args[0] == "rest"]
+        self.assertEqual(len(urls), 2)
+        self.assertTrue(all(url.startswith(base) for url in urls))
+
+    def test_appservice_sku_automatically_uses_extracted_worker_platform_and_caches_regions(self):
+        plan = row(service="Microsoft.Web/serverfarms", size=None, sku="b1", platform="linux", kind="linux")
+        self.assertEqual(self.catalogue.assess(plan, "eastus")["status"], "passed")
+        self.assertEqual(self.catalogue.sku(plan["service"], "b1", "westus", platform="linux")["status"], "blocked")
+        linux = next(args for args in self.cli.calls if args[0] == "appservice")
+        self.assertIn("--linux-workers-enabled", linux)
+        self.assertEqual(linux[linux.index("--sku") + 1], "B1")
+        self.assertEqual(linux[-2:], ["--subscription", SUBSCRIPTION])
+        self.assertEqual(sum(args[0] == "appservice" for args in self.cli.calls), 1)
+        self.catalogue.sku(plan["service"], "B1", "eastus", platform="windows-container")
+        self.assertIn("--hyperv-workers-enabled", self.cli.calls[-1])
+        self.catalogue.sku(plan["service"], "B1", "eastus", platform="windows")
+        self.assertFalse(any("workers-enabled" in arg for arg in self.cli.calls[-1]))
+
+    def test_appservice_unknown_platform_empty_responses_and_errors_remain_unknown(self):
+        result = self.catalogue.sku("Microsoft.Web/serverfarms", "B1", "eastus")
+        self.assertEqual(result["status"], "unknown")
+        self.assertEqual(self.cli.calls, [])
+        for response in ([], {"value": []}, [None], [{"name": None}], app.CliError("Worker catalogue read denied")):
+            with self.subTest(response=response):
+                self.cli.appservice_locations = response
+                catalogue = Catalogue(self.cli, SUBSCRIPTION, app.CliError)
+                result = catalogue.sku("Microsoft.Web/serverfarms", "B1", "eastus", platform="linux")
+                self.assertEqual(result["status"], "unknown")
+                if isinstance(response, app.CliError):
+                    self.assertIn("Worker catalogue read denied", result["message"])
+                    self.assertIn("--linux-workers-enabled", result["evidence"])
 
     def test_catalog_errors_are_visible_and_cached_not_reported_as_absence(self):
         self.cli.failure = app.CliError("Access denied")
