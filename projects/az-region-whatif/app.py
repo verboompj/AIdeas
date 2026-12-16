@@ -25,6 +25,7 @@ from uuid import UUID, uuid4
 ROOT = Path(__file__).resolve().parent
 MAX_BODY = 12 * 1024 * 1024
 MAX_FILES = 500
+SOURCE_EXTENSIONS = {".bicep", ".bicepparam", ".json"}
 IGNORED_DIRS = {".git", ".local", ".terraform", "node_modules", ".venv", "venv"}
 CAPACITY_NOTE = "Unknown: validation does not reserve or guarantee live allocation capacity."
 PROVIDER_NOTE = (
@@ -168,6 +169,39 @@ def read_json(path: Path) -> dict:
     return value
 
 
+def deployment_scope(document: dict) -> str:
+    schema = str(document.get("$schema", "")).lower()
+    if "subscriptiondeploymenttemplate" in schema:
+        return "subscription"
+    if "managementgroupdeploymenttemplate" in schema or "tenantdeploymenttemplate" in schema:
+        raise AppError("Only resource-group and subscription deployment scopes are supported.")
+    return "resourceGroup"
+
+
+def preview_bicep_region(path: Path, entrypoint: Path, parameter: str) -> tuple[bool, str | None]:
+    content = path.read_text(encoding="utf-8-sig")
+    if "'''" in content or "${" in content:
+        return False, None
+    tokens = re.compile(r"'(?:\\.|[^'\\])*'|//[^\n]*|/\*[\s\S]*?\*/")
+    content = tokens.sub(
+        lambda match: match[0] if match[0].startswith("'")
+        else re.sub(r"[^\n]", " ", match[0]),
+        content,
+    )
+    if re.search(r"^\s*(extends|import)\b", content, re.M):
+        return False, None
+    using = re.search(r"^\s*using\s+(?:'([^']+)'|(none))\s*$", content, re.M)
+    if not using:
+        return False, None
+    if using[1] and (path.parent / using[1]).resolve() != entrypoint.resolve():
+        return False, None
+    declaration = rf"^\s*param\s+{re.escape(parameter)}\s*="
+    if not re.search(declaration, content, re.M):
+        return True, None
+    literal = re.search(declaration + r"\s*'([a-z][a-z0-9]{0,62})'\s*$", content, re.M)
+    return (True, literal[1]) if literal else (False, None)
+
+
 def resolve_file(root: Path, name: str) -> Path:
     path = (root / relative_path(name)).resolve()
     if not path.is_relative_to(root.resolve()) or not path.is_file():
@@ -279,6 +313,58 @@ class Application:
     def close(self):
         self.temp.cleanup()
 
+    def list_locations(self, subscription: str) -> list:
+        response = self.cli.run([
+            "rest", "--method", "get",
+            "--url", f"/subscriptions/{subscription}/locations?api-version=2022-12-01",
+            "--subscription", subscription,
+        ])
+        if not isinstance(response, dict) or not isinstance(response.get("value"), list):
+            raise CliError("Azure returned an unsupported location-list response.")
+        return response["value"]
+
+    def configuration_region(self, data: dict) -> dict:
+        source_id = data.get("sourceId")
+        with self.lock:
+            source = self.sources.get(source_id) if isinstance(source_id, str) else None
+        if not source:
+            raise AppError("Inspect a source before reading its configured region.")
+        name = data.get("template")
+        parameter = data.get("locationParameter", "location")
+        if not isinstance(parameter, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,127}", parameter):
+            raise AppError("Enter the template's location parameter name.")
+        document = self.prepare_template(source, name)
+        definitions = document.get("parameters", {})
+        definition = definitions.get(parameter)
+        if not isinstance(definition, dict):
+            raise AppError(f"The template does not declare parameter '{parameter}'.", 422)
+        value = definition.get("defaultValue")
+        origin = "templateDefault"
+        parameters_file = data.get("parametersFile")
+        if parameters_file:
+            path = resolve_file(source["root"], parameters_file)
+            known, literal = (False, None)
+            if path.suffix.lower() == ".bicepparam":
+                if source["uploaded"]:
+                    self.check_uploaded_bicep(source["root"])
+                known, literal = preview_bicep_region(
+                    path, resolve_file(source["root"], name), parameter
+                )
+            if known:
+                if literal is not None:
+                    value, origin = literal, "parameterFile"
+            else:
+                parameters = self.prepare_parameters(source, parameters_file, document)
+                if parameter in parameters:
+                    value = parameters[parameter].get("value")
+                    origin = "parameterFile"
+        if not isinstance(value, str) or not re.fullmatch(r"[a-z][a-z0-9]{0,62}", value):
+            raise AppError(
+                f"The configured '{parameter}' region could not be resolved. Select a manual override.",
+                422,
+            )
+        return {"region": value, "source": origin, "parameter": parameter}
+
     def inspect(self, data: dict) -> dict:
         if ("path" in data) == ("files" in data):
             raise AppError("Choose either a local path or uploaded files.")
@@ -296,8 +382,8 @@ class Application:
                 if not isinstance(item, dict):
                     raise AppError("Each uploaded file needs a path and UTF-8 content.")
                 name = relative_path(item.get("path"))
-                if name.suffix.lower() not in {".bicep", ".json"}:
-                    raise AppError("Uploads support .bicep and .json files only.")
+                if name.suffix.lower() not in SOURCE_EXTENSIONS:
+                    raise AppError("Uploads support .bicep, .bicepparam and .json files only.")
                 key = str(name).casefold()
                 if key in seen:
                     raise AppError("Duplicate upload paths are not allowed.")
@@ -318,12 +404,13 @@ class Application:
             if not path.is_dir() and not path.is_file():
                 raise AppError("The local path must be a file or directory.")
             root = path if path.is_dir() else path.parent
-        templates, parameter_files = [], []
+        templates, parameter_files, template_scopes = [], [], {}
         if not uploaded and path.is_file():
             candidates = [path]
             candidates.extend(
                 item for item in root.glob("*.json") if item.resolve() != path
             )
+            candidates.extend(item for item in root.rglob("*.bicepparam") if item != path)
         else:
             candidates = []
             for directory, dirs, names in os.walk(root, followlinks=False):
@@ -333,19 +420,27 @@ class Application:
                 ]
                 for name in names:
                     candidate = Path(directory) / name
-                    if candidate.suffix.lower() in {".bicep", ".json"}:
+                    if candidate.suffix.lower() in SOURCE_EXTENSIONS:
                         candidates.append(candidate)
                         if len(candidates) > MAX_FILES:
                             raise AppError(
                                 f"More than {MAX_FILES} candidate files. Select a smaller folder."
                             )
+        if len(candidates) > MAX_FILES:
+            raise AppError(f"More than {MAX_FILES} candidate files. Select a smaller folder.")
         for candidate in candidates:
             if candidate.is_symlink() or not candidate.resolve().is_relative_to(root.resolve()):
                 warnings.append(f"Skipped external or symbolic-link file: {candidate.name}")
                 continue
             name = candidate.relative_to(root).as_posix()
+            if candidate.suffix.lower() == ".bicepparam":
+                parameter_files.append(name)
+                continue
             if candidate.suffix.lower() == ".bicep":
                 templates.append(name)
+                content = candidate.read_text(encoding="utf-8-sig")
+                declared_scope = re.search(r"^\s*targetScope\s*=\s*'([^']+)'", content, re.M)
+                template_scopes[name] = declared_scope[1] if declared_scope else "resourceGroup"
                 continue
             try:
                 document = read_json(candidate)
@@ -357,6 +452,10 @@ class Application:
                 parameter_files.append(name)
             elif "resources" in document:
                 templates.append(name)
+                try:
+                    template_scopes[name] = deployment_scope(document)
+                except AppError:
+                    template_scopes[name] = "unsupported"
         if not templates:
             raise AppError("No Bicep or ARM JSON templates found. Terraform is not supported yet.")
         with self.lock:
@@ -365,6 +464,7 @@ class Application:
             "sourceId": source_id,
             "templates": sorted(templates),
             "parameterFiles": sorted(parameter_files),
+            "templateScopes": template_scopes,
             "warnings": warnings,
         }
 
@@ -387,29 +487,72 @@ class Application:
             raise AppError("Template parameters must be an object.")
         return document
 
+    def prepare_parameters(self, source: dict, name: str, template: dict) -> dict:
+        path = resolve_file(source["root"], name)
+        if path.suffix.lower() == ".bicepparam":
+            if source["uploaded"]:
+                self.check_uploaded_bicep(source["root"])
+            self.cli.run(["bicep", "version"], expect_json=False)
+            built = self.cli.run(
+                ["bicep", "build-params", "--file", str(path), "--stdout", "--no-restore"]
+            )
+            if not isinstance(built, dict) or not isinstance(built.get("parametersJson"), str):
+                raise AppError("Bicep returned an unsupported parameter compilation result.")
+            if built.get("templateSpecId"):
+                raise AppError("Parameter files referencing template specs are not supported.")
+            bound_template = built.get("templateJson")
+            if bound_template is not None and json.loads(bound_template) != template:
+                raise AppError("The .bicepparam file references a different template than the selected entry point.")
+            document = json.loads(built["parametersJson"])
+        elif path.suffix.lower() == ".json":
+            document = read_json(path)
+        else:
+            raise AppError("Select an ARM JSON or .bicepparam parameter file.")
+        params = document.get("parameters") if isinstance(document, dict) else None
+        if not isinstance(params, dict):
+            raise AppError("The parameter file must contain an ARM parameters object.")
+        if any(not isinstance(value, dict) for value in params.values()):
+            raise AppError("Each ARM parameter must contain a value or reference object.")
+        return params
+
     @staticmethod
     def check_uploaded_bicep(root: Path):
-        for path in root.rglob("*.bicep"):
+        for path in root.rglob("*"):
+            if path.suffix.lower() not in {".bicep", ".bicepparam"}:
+                continue
             content = path.read_text(encoding="utf-8-sig")
-            if re.search(r"\b(load\w+|import|extension)\b", content, re.I):
+            if re.search(r"\b(load\w+|readEnvironmentVariable|getSecret|import|extension)\b", content, re.I):
                 raise AppError(
-                    "Uploaded Bicep cannot use file-loading functions, imports or extensions. "
+                    "Uploaded Bicep cannot read files, environment variables or secrets, "
+                    "or use imports or extensions. "
                     "Use a trusted local repository path for these features."
                 )
             module_keywords = len(re.findall(r"\bmodule\s+\w+\s+", content))
             modules = re.findall(r"\bmodule\s+\w+\s+'([^']+)'", content)
             if module_keywords != len(modules):
                 raise AppError("Uploaded Bicep module paths must be literal relative file paths.")
+            for directive in ("using", "extends"):
+                directive_count = len(re.findall(rf"^\s*{directive}\s+(?!none\b)", content, re.M))
+                references = re.findall(rf"^\s*{directive}\s+'([^']+)'", content, re.M)
+                if directive_count != len(references):
+                    raise AppError("Uploaded Bicep references must be literal relative file paths.")
+                modules.extend(references)
             for module in modules:
-                target = (path.parent / relative_path(module)).resolve()
+                normalized = module.replace("\\", "/")
+                if ":" in normalized or "${" in normalized or PurePosixPath(normalized).is_absolute():
+                    raise AppError("Uploaded Bicep references must be relative paths inside the upload.")
+                target = (path.parent / normalized).resolve()
                 if not target.is_relative_to(root.resolve()) or not target.is_file():
-                    raise AppError("Every uploaded Bicep module must be inside the upload.")
+                    raise AppError("Every uploaded Bicep reference must be inside the upload.")
 
     def start_validation(self, data: dict) -> str:
         subscription = require_subscription(data.get("subscription"))
         resource_group = data.get("resourceGroup")
-        if not isinstance(resource_group, str) or not re.fullmatch(r"[\w.()\-]{1,90}", resource_group):
-            raise AppError("Select an existing resource group.")
+        if resource_group and (
+            not isinstance(resource_group, str)
+            or not re.fullmatch(r"[\w.()\-]{1,90}", resource_group)
+        ):
+            raise AppError("Select a valid resource group.")
         source_id = data.get("sourceId")
         with self.lock:
             source = self.sources.get(source_id) if isinstance(source_id, str) else None
@@ -454,28 +597,27 @@ class Application:
         subscription, resource_group, regions, parameter, level,
     ):
         try:
-            locations = self.cli.run(["account", "list-locations", "--subscription", subscription])
+            locations = self.list_locations(subscription)
             known_regions = {item["name"] for item in locations}
             if not set(regions).issubset(known_regions):
                 raise AppError("One or more selected regions are not available in this subscription.")
-            group = self.cli.run(
-                ["group", "show", "--subscription", subscription, "--name", resource_group]
-            )
             document = self.prepare_template(source, template_name)
+            scope = deployment_scope(document)
+            group_location = ""
+            if scope == "resourceGroup":
+                if not resource_group:
+                    raise AppError("Select an existing resource group for this resource-group-scoped template.")
+                group = self.cli.run(
+                    ["group", "show", "--subscription", subscription, "--name", resource_group]
+                )
+                group_location = group.get("location", "")
             definition = document.get("parameters", {}).get(parameter)
             if not isinstance(definition, dict) or str(definition.get("type", "")).lower() != "string":
                 raise AppError(
                     f"The template must declare a string parameter named '{parameter}'. "
                     "Choose the correct parameter or parameterize the resource locations."
                 )
-            params = {}
-            if parameters_file:
-                parameters_document = read_json(resolve_file(source["root"], parameters_file))
-                params = parameters_document.get("parameters")
-                if not isinstance(params, dict):
-                    raise AppError("The parameter file must contain an ARM parameters object.")
-                if any(not isinstance(v, dict) for v in params.values()):
-                    raise AppError("Each ARM parameter must contain a value or reference object.")
+            params = self.prepare_parameters(source, parameters_file, document) if parameters_file else {}
             job_dir = self.workspace / job_id
             job_dir.mkdir()
             template_path = job_dir / "template.json"
@@ -489,7 +631,7 @@ class Application:
                 )
                 supplied = {k: v.get("value") for k, v in candidate_params.items()}
                 location_warnings = check_locations(
-                    document, supplied, region, group.get("location", "")
+                    document, supplied, region, group_location
                 )
                 warnings = list(location_warnings)
                 warnings.append(PROVIDER_NOTE)
@@ -508,11 +650,15 @@ class Application:
                     "warnings": warnings,
                 }
                 try:
+                    scope_args = (
+                        ["--resource-group", resource_group]
+                        if scope == "resourceGroup" else ["--location", region]
+                    )
                     response = self.cli.run(
                         [
-                            "deployment", "group", "validate",
+                            "deployment", "group" if scope == "resourceGroup" else "sub", "validate",
                             "--subscription", subscription,
-                            "--resource-group", resource_group,
+                            *scope_args,
                             "--name", f"region-preflight-{job_id[:12]}",
                             "--template-file", str(template_path),
                             "--parameters", "@" + str(params_path),
@@ -535,7 +681,8 @@ class Application:
                     )
                     result["details"] = {
                         "subscription": subscription,
-                        "resourceGroup": resource_group,
+                        "resourceGroup": resource_group if scope == "resourceGroup" else None,
+                        "deploymentScope": scope,
                         "locationParameter": parameter,
                         "validationLevel": level,
                         "providerValidation": "passed",
@@ -673,10 +820,11 @@ def make_handler(app: Application):
                 return self.send_json(200, {"subscriptions": app.cli.run(["account", "list"])})
             if path in {"/api/resource-groups", "/api/locations"}:
                 subscription = require_subscription(query.get("subscription", [None])[0])
-                command = ["group", "list"] if path.endswith("resource-groups") else [
-                    "account", "list-locations"
-                ]
-                values = app.cli.run(command + ["--subscription", subscription])
+                values = (
+                    app.cli.run(["group", "list", "--subscription", subscription])
+                    if path.endswith("resource-groups")
+                    else app.list_locations(subscription)
+                )
                 key = "resourceGroups" if path.endswith("resource-groups") else "locations"
                 return self.send_json(200, {key: values})
             if path.startswith("/api/jobs/"):
@@ -695,6 +843,8 @@ def make_handler(app: Application):
             self.send_content(200, content, content_type)
 
         def route_post(self, path: str, data: dict):
+            if path == "/api/configuration-region":
+                return self.send_json(200, app.configuration_region(data))
             if path == "/api/inspect":
                 return self.send_json(200, app.inspect(data))
             if path == "/api/validate":

@@ -39,14 +39,19 @@ class FakeCli:
         self.validations = []
         self.responses = {}
         self.login_started = False
+        self.compiled_template = template()
+        self.parameter_template = None
+        self.parameter_error = None
+        self.compiled_parameters = {"parameters": {"location": {"value": "westus"}, "label": {"value": "preserved"}}}
 
     def run(self, args, timeout=180, expect_json=True):
         self.calls.append(list(args))
-        if args[:2] == ["account", "list-locations"]:
-            return [{"name": region} for region in REGIONS]
+        if args[:3] == ["rest", "--method", "get"]:
+            self.assert_location_request(args)
+            return {"value": [{"name": region} for region in REGIONS]}
         if args[:2] == ["group", "show"]:
             return {"name": "existing-group", "location": "eastus"}
-        if args[:3] == ["deployment", "group", "validate"]:
+        if args[:3] in (["deployment", "group", "validate"], ["deployment", "sub", "validate"]):
             params_path = Path(args[args.index("--parameters") + 1][1:])
             params = json.loads(params_path.read_text(encoding="utf-8"))
             region = params["parameters"]["location"]["value"]
@@ -59,7 +64,29 @@ class FakeCli:
             return copy.deepcopy(response)
         if args == ["account", "list"]:
             return [{"id": SUBSCRIPTION, "name": "Example subscription"}]
+        if args == ["bicep", "version"]:
+            return "Bicep CLI version"
+        if args[:2] == ["bicep", "build"]:
+            return copy.deepcopy(self.compiled_template)
+        if args[:2] == ["bicep", "build-params"]:
+            if self.parameter_error:
+                raise self.parameter_error
+            return {
+                "parametersJson": json.dumps(self.compiled_parameters),
+                "templateJson": json.dumps(
+                    self.parameter_template if self.parameter_template is not None
+                    else self.compiled_template
+                ),
+                "templateSpecId": None,
+            }
         raise AssertionError(f"Unexpected CLI command: {args}")
+
+    @staticmethod
+    def assert_location_request(args):
+        subscription = args[args.index("--subscription") + 1]
+        expected = f"/subscriptions/{subscription}/locations?api-version=2022-12-01"
+        if args[args.index("--url") + 1] != expected:
+            raise AssertionError("Locations must be requested for the explicitly selected subscription.")
 
     def status(self):
         return {"cliAvailable": True, "signedIn": True}
@@ -155,6 +182,143 @@ class ApplicationFixture(unittest.TestCase):
 
 
 class ApplicationTests(ApplicationFixture):
+    def bicep_source(self):
+        return self.application.inspect({"files": [
+            {"path": "main.bicep", "content": "targetScope = 'subscription'\nparam location string\n"},
+            {"path": "environments/poc.bicepparam", "content": "using '../main.bicep'\nparam location = 'westus'\n"},
+        ]})
+
+    def test_discovers_bicep_parameters_and_declared_scope(self):
+        source = self.bicep_source()
+        self.assertEqual(source["parameterFiles"], ["environments/poc.bicepparam"])
+        self.assertEqual(source["templateScopes"]["main.bicep"], "subscription")
+        root = self.application.sources[source["sourceId"]]["root"]
+        local = self.application.inspect({"path": str(root / "main.bicep")})
+        self.assertEqual(local["parameterFiles"], ["environments/poc.bicepparam"])
+
+    def test_region_comes_from_json_parameters_before_template_default(self):
+        source = self.inspect_template(parameters={"location": {"value": "northeurope"}})
+        region = self.application.configuration_region({
+            "sourceId": source["sourceId"], "template": "main.json",
+            "parametersFile": "main.parameters.json",
+        })
+        self.assertEqual(region["region"], "northeurope")
+        self.assertEqual(region["source"], "parameterFile")
+        default = self.application.configuration_region({
+            "sourceId": source["sourceId"], "template": "main.json",
+        })
+        self.assertEqual(default["region"], "westus")
+        self.assertEqual(default["source"], "templateDefault")
+
+    def test_bicep_literal_region_is_read_without_resolving_other_inputs(self):
+        source = self.bicep_source()
+        root = self.application.sources[source["sourceId"]]["root"]
+        (root / "environments" / "poc.bicepparam").write_text(
+            "using '../main.bicep'\nparam location = 'northeurope' // chosen\n"
+            "param label = readEnvironmentVariable('PREFLIGHT_TEST_INPUT')\n",
+            encoding="utf-8",
+        )
+        local = self.application.inspect({"path": str(root)})
+        self.cli.parameter_error = app.CliError("Unrelated environment input is missing.")
+        region = self.application.configuration_region({
+            "sourceId": local["sourceId"], "template": "main.bicep",
+            "parametersFile": "environments/poc.bicepparam",
+        })
+        self.assertEqual(region["region"], "northeurope")
+        self.assertEqual(region["source"], "parameterFile")
+        self.assertFalse(any(args[:2] == ["bicep", "build-params"] for args in self.cli.calls))
+
+    def test_omitted_bicep_region_uses_template_default_despite_unrelated_missing_input(self):
+        source = self.bicep_source()
+        root = self.application.sources[source["sourceId"]]["root"]
+        (root / "environments" / "poc.bicepparam").write_text(
+            "using '../main.bicep'\n// param location = 'eastus'\n"
+            "param label = readEnvironmentVariable('PREFLIGHT_TEST_INPUT')\n",
+            encoding="utf-8",
+        )
+        local = self.application.inspect({"path": str(root)})
+        region = self.application.configuration_region({
+            "sourceId": local["sourceId"], "template": "main.bicep",
+            "parametersFile": "environments/poc.bicepparam",
+        })
+        self.assertEqual(region["region"], "westus")
+        self.assertEqual(region["source"], "templateDefault")
+
+    def test_unresolved_region_requires_manual_override_instead_of_defaulting(self):
+        source = self.inspect_template(parameters={
+            "location": {"reference": {"keyVault": {"id": "/vault"}, "secretName": "region"}}
+        })
+        with self.assertRaisesRegex(app.AppError, "manual override"):
+            self.application.configuration_region({
+                "sourceId": source["sourceId"], "template": "main.json",
+                "parametersFile": "main.parameters.json",
+            })
+
+    def test_compiled_bicep_parameters_are_used_for_each_subscription_region(self):
+        self.cli.compiled_template["$schema"] = (
+            "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#"
+        )
+        source = self.bicep_source()
+        job = self.validate(
+            source, template="main.bicep", parametersFile="environments/poc.bicepparam",
+            resourceGroup=None, alternatives=REGIONS[1:],
+        )
+        self.assertEqual(job["status"], "completed")
+        self.assertEqual([result["status"] for result in job["results"]], ["passed"] * 3)
+        self.assertFalse(any(args[:2] == ["group", "show"] for args in self.cli.calls))
+        for region, validation in zip(REGIONS, self.cli.validations):
+            args = validation["args"]
+            self.assertEqual(args[:3], ["deployment", "sub", "validate"])
+            self.assertEqual(args[args.index("--location") + 1], region)
+            self.assertNotIn("--resource-group", args)
+            self.assertEqual(validation["parameters"]["parameters"]["location"], {"value": region})
+            self.assertEqual(validation["parameters"]["parameters"]["label"], {"value": "preserved"})
+        compilation = next(args for args in self.cli.calls if args[:2] == ["bicep", "build-params"])
+        self.assertIn("--no-restore", compilation)
+        self.assertTrue(all(result["details"]["deploymentScope"] == "subscription" for result in job["results"]))
+
+    def test_parameter_file_bound_to_another_template_is_rejected(self):
+        source = self.bicep_source()
+        self.cli.parameter_template = template("northeurope")
+        job = self.validate(
+            source, template="main.bicep", parametersFile="environments/poc.bicepparam",
+        )
+        self.assertEqual(job["status"], "failed")
+        self.assertIn("different template", job["error"])
+        self.assertEqual(self.cli.validations, [])
+
+    def test_missing_parameter_environment_input_surfaces_without_deploying(self):
+        source = self.bicep_source()
+        self.cli.parameter_error = app.CliError(
+            'BCP427: Environment variable "PREFLIGHT_TEST_INPUT" does not exist.'
+        )
+        job = self.validate(
+            source, template="main.bicep", parametersFile="environments/poc.bicepparam",
+        )
+        self.assertEqual(job["status"], "failed")
+        self.assertIn("PREFLIGHT_TEST_INPUT", job["error"])
+        self.assertEqual(self.cli.validations, [])
+
+    def test_uploaded_parameters_cannot_read_process_environment(self):
+        source = self.application.inspect({"files": [
+            {"path": "main.bicep", "content": "param location string"},
+            {"path": "dev.bicepparam", "content": "using './main.bicep'\nparam location = readEnvironmentVariable('TEST_SECRET')"},
+        ]})
+        job = self.validate(source, template="main.bicep", parametersFile="dev.bicepparam")
+        self.assertEqual(job["status"], "failed")
+        self.assertIn("environment variables", job["error"])
+        self.assertEqual(self.cli.validations, [])
+
+    def test_uploaded_parameter_reference_cannot_escape_source(self):
+        source = self.application.inspect({"files": [
+            {"path": "main.bicep", "content": "param location string"},
+            {"path": "dev.bicepparam", "content": "using '../outside.bicep'\nparam location = 'eastus'"},
+        ]})
+        job = self.validate(source, template="main.bicep", parametersFile="dev.bicepparam")
+        self.assertEqual(job["status"], "failed")
+        self.assertIn("inside the upload", job["error"])
+        self.assertEqual(self.cli.validations, [])
+
     def test_inspect_uploaded_arm_template_and_parameter_file(self):
         result = self.inspect_template(parameters={"location": {"value": "westus"}})
         self.assertEqual(result["templates"], ["main.json"])
@@ -302,6 +466,22 @@ class ApplicationTests(ApplicationFixture):
 
 
 class LocationTests(unittest.TestCase):
+    def test_region_preview_does_not_infer_defaults_from_inherited_parameters(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            path = root / "dev.bicepparam"
+            for content in (
+                "using './main.bicep'\nextends './base.bicepparam'\n",
+                "using './main.bicep'\nparam location = toLower('WESTUS')\n",
+                "using './main.bicep'\nparam note = '''\nparam location = 'westus'\n'''\n",
+            ):
+                with self.subTest(content=content):
+                    path.write_text(content, encoding="utf-8")
+                    self.assertEqual(
+                        app.preview_bicep_region(path, root / "main.bicep", "location"),
+                        (False, None),
+                    )
+
     def test_parameters_defaults_and_variable_indirection(self):
         document = template("[variables('resourceLocation')]")
         document["variables"] = {"resourceLocation": "[parameters('location')]"}
@@ -415,6 +595,15 @@ class HttpGuardTests(ApplicationFixture):
                 ("127.0.0.1", self.server.server_port),
                 app.make_handler(self.application),
             )
+
+    def test_location_endpoint_uses_subscription_specific_arm_request(self):
+        status, response = self.request(
+            headers={"X-Session-Token": self.application.token},
+            path=f"/api/locations?subscription={SUBSCRIPTION}",
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual([item["name"] for item in response["locations"]], REGIONS)
+        self.assertEqual(self.cli.calls[0][:3], ["rest", "--method", "get"])
 
     def test_web_cannot_start_login_or_log_out_the_shared_profile(self):
         for path in ("/api/login", "/api/logout"):

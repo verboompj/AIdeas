@@ -43,7 +43,7 @@
 
         <section class="panel" aria-labelledby="source-heading">
           <div class="section-heading"><span class="step">02</span><h2 id="source-heading">Choose your infrastructure</h2></div>
-          <p class="hint">Bicep and ARM JSON are supported. Terraform and <code>.bicepparam</code> files are not supported in v1. Use a JSON parameter file instead.</p>
+          <p class="hint">Bicep and ARM JSON templates are supported, with JSON or <code>.bicepparam</code> parameter files. Terraform is not supported yet.</p>
           <p class="hint">Bicep requires an installed CLI compiler and external modules already restored. Uploads cannot use file-loading functions, imports or module references outside the uploaded files.</p>
           <div class="field">
             <label for="source-path">Local repository, folder or file</label>
@@ -52,23 +52,27 @@
           </div>
           <div class="upload-row">
             <span class="hint">Or upload</span>
-            <label class="file-button" for="upload-files">Choose files<input id="upload-files" type="file" accept=".bicep,.json" multiple></label>
+            <label class="file-button" for="upload-files">Choose files<input id="upload-files" type="file" accept=".bicep,.bicepparam,.json" multiple></label>
             <label class="file-button" for="upload-folder">Choose folder<input id="upload-folder" type="file" webkitdirectory multiple></label>
           </div>
-          <p class="hint upload-limits">Up to 500 matching files per upload; 12 MiB maximum request size. Folders are filtered to .bicep and .json files.</p>
+          <p class="hint upload-limits">Up to 500 matching files per upload; 12 MiB maximum request size. Folders are filtered to .bicep, .bicepparam and .json files.</p>
           <p id="source-status" class="hint" role="status">No source inspected yet.</p>
           <p id="source-error" class="error" role="alert" hidden></p>
           <ul id="source-warnings" class="warnings" hidden></ul>
           <div class="field"><label for="template">Template entrypoint</label><select id="template" disabled><option value="">Inspect a source first</option></select></div>
-          <div class="field"><label for="parameters">JSON parameter file <span class="optional">optional</span></label><select id="parameters" disabled><option value="">No parameter file</option></select></div>
+          <div class="field"><label for="parameters">Parameter file <span class="optional">JSON or .bicepparam; optional</span></label><select id="parameters" disabled><option value="">No parameter file</option></select></div>
+          <p class="hint">Local .bicepparam files can read environment variables. Start the app from a terminal where those variables are already set; missing values are reported as compiler errors.</p>
           <p class="privacy-note">Uploads are copied to an app-owned temporary workspace on this computer. Source files stay local except for requests to Azure: Azure receives the supplied templates and parameters for validation. Do not include secrets you do not intend to send.</p>
         </section>
 
         <section class="panel" aria-labelledby="region-heading">
           <div class="section-heading"><span class="step">03</span><h2 id="region-heading">Set the validation scope</h2></div>
           <div class="field"><label for="resource-group">Existing resource group</label><select id="resource-group" disabled><option value="">Choose a subscription first</option></select></div>
+          <p id="template-scope" class="hint">Resource-group-scoped templates require an existing resource group.</p>
           <p id="scope-error" class="error" role="alert" hidden></p>
           <div class="field"><label for="region">Target region</label><select id="region" disabled><option value="">Choose a subscription first</option></select></div>
+          <p id="region-origin" class="hint" role="status">Choose a template and parameter file to read the configured region, or select a manual override.</p>
+          <button id="use-configured-region" class="quiet" type="button" disabled>Use configuration region</button>
           <div class="two-columns">
             <div class="field"><label for="alternative-one">Alternative 1 <span class="optional">optional</span></label><select id="alternative-one" disabled><option value="">None</option></select></div>
             <div class="field"><label for="alternative-two">Alternative 2 <span class="optional">optional</span></label><select id="alternative-two" disabled><option value="">None</option></select></div>

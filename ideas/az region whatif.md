@@ -18,6 +18,8 @@ Is this something that already exists ? why not ? whats the best interface ?
 
 - Build a local web application: a browser-based interface backed by a local process.
 - Accept a local repository/folder path or uploaded infrastructure files and parameters.
+- Support ARM JSON and native `.bicepparam` parameter files; derive resource-group or subscription validation scope from the template.
+- Default the target region from the selected parameter file, or the template default when omitted. Allow a manual region override without modifying the source files.
 - Require Azure sign-in and explicit selection of the target subscription for subscription-aware validation.
 - Reuse the existing local Azure CLI sign-in (`az login`); inherit `AZURE_CONFIG_DIR` when configured. The app must not change the default subscription or sign out the shared CLI profile.
 - Validate the actual supplied configuration against Azure APIs and resource-provider preflight checks, rather than relying only on a generic regional service catalogue.

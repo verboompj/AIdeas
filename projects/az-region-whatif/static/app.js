@@ -6,7 +6,9 @@
   const state = {
     status: null, authBusy: false, authVersion: 0,
     subscriptionsLoading: false, scopeLoading: false, scopeVersion: 0,
-    sourceId: null, sourceBusy: false, sourceVersion: 0,
+    sourceId: null, sourceBusy: false, sourceVersion: 0, templateScopes: {},
+    regionVersion: 0, regionTimer: null, regionBusy: false, configuredRegion: null,
+    configuredSource: "", regionError: "", regionManual: false, overrideRegion: "",
     jobId: null, jobBusy: false, jobVersion: 0, jobTimer: null, run: null
   };
   const regionIds = ["region", "alternative-one", "alternative-two"];
@@ -58,14 +60,77 @@
     element.hidden = !element.childElementCount;
   }
 
+  function templateScope() {
+    return state.templateScopes[$("template").value] || "resourceGroup";
+  }
+
+  function applyConfiguredRegion() {
+    const desired = state.regionManual ? state.overrideRegion : state.configuredRegion;
+    const offered = Array.from($("region").options).some((option) => option.value === desired);
+    $("region").value = desired && offered ? desired : "";
+  }
+
+  function regionHint() {
+    $("use-configured-region").disabled = state.regionBusy || !state.configuredRegion;
+    if (state.regionManual) {
+      return `Manual override: ${state.overrideRegion || "choose a region"}.${state.configuredRegion ? ` Configuration: ${state.configuredRegion}.` : ""}${state.regionError ? ` Configuration lookup failed: ${state.regionError}` : ""}`;
+    }
+    if (state.regionBusy) return "Reading the configured region… You can still choose a manual override.";
+    if (state.regionError) return `Could not read the configured region: ${state.regionError} Choose a manual override.`;
+    if (!state.configuredRegion) return "Choose a template and parameter file to read the configured region, or select a manual override.";
+    const source = state.configuredSource === "parameterFile" ? "parameter file" : "template default (parameter omitted)";
+    const unavailable = $("region").options.length > 1 && !$("region").value
+      ? " This region is not offered in the selected subscription; choose an override." : "";
+    return `From ${source}: ${state.configuredRegion}.${unavailable}`;
+  }
+
+  async function detectConfiguredRegion() {
+    clearTimeout(state.regionTimer);
+    const version = ++state.regionVersion;
+    state.configuredRegion = null;
+    state.configuredSource = "";
+    state.regionError = "";
+    state.regionManual = false;
+    state.overrideRegion = "";
+    $("region").value = "";
+    if (!state.sourceId || !$("template").value || !$("location-parameter").value.trim()) {
+      state.regionBusy = false;
+      updateControls();
+      return;
+    }
+    state.regionBusy = true;
+    updateControls();
+    try {
+      const result = await api("/api/configuration-region", {
+        sourceId: state.sourceId, template: $("template").value,
+        parametersFile: $("parameters").value || null,
+        locationParameter: $("location-parameter").value.trim()
+      });
+      if (version !== state.regionVersion) return;
+      state.configuredRegion = result.region;
+      state.configuredSource = result.source;
+      applyConfiguredRegion();
+    } catch (error) {
+      if (version !== state.regionVersion) return;
+      state.regionError = error.message;
+    } finally {
+      if (version === state.regionVersion) {
+        state.regionBusy = false;
+        updateControls();
+      }
+    }
+  }
+
   function validationIssue() {
     if (!state.status?.signedIn) return "Run az login in a terminal on this machine, then refresh the connection.";
     if (state.authBusy) return "Wait for the connection check to finish.";
     if (!state.sourceId || !$("template").value) return "Inspect a source and choose a template entrypoint.";
     if (state.sourceBusy) return "Wait for source inspection to finish.";
     if (state.subscriptionsLoading || state.scopeLoading) return "Wait for the Azure scope to load.";
+    if (state.regionBusy && !state.regionManual) return "Reading the configured region, or choose a manual override.";
     if (!$("subscription").value) return "Choose a target subscription.";
-    if (!$("resource-group").value) return "Choose an existing resource group.";
+    if (!["resourceGroup", "subscription"].includes(templateScope())) return "This template's deployment scope is not supported.";
+    if (templateScope() === "resourceGroup" && !$("resource-group").value) return "Choose an existing resource group.";
     if (!$("region").value) return "Choose a target region.";
     const regions = regionIds.map((id) => $(id).value).filter(Boolean);
     if (new Set(regions).size !== regions.length) return "Choose distinct target and alternative regions.";
@@ -85,7 +150,11 @@
     $("template").disabled = !state.sourceId || state.sourceBusy;
     $("parameters").disabled = !state.sourceId || state.sourceBusy;
     const scopeLocked = !status?.signedIn || authLocked || state.scopeLoading || !$("subscription").value;
-    $("resource-group").disabled = scopeLocked || $("resource-group").options.length < 2;
+    $("resource-group").disabled = scopeLocked || templateScope() !== "resourceGroup" || $("resource-group").options.length < 2;
+    $("template-scope").textContent = templateScope() === "subscription"
+      ? "Subscription-scoped template: no existing resource group is required. Validation uses az deployment sub validate."
+      : "Resource-group-scoped templates require an existing resource group.";
+    $("region-origin").textContent = regionHint();
     regionIds.forEach((id) => { $(id).disabled = scopeLocked || $(id).options.length < 2; });
     const issue = validationIssue();
     $("validation-hint").textContent = issue || "Ready. Azure will receive your supplied template and parameters.";
@@ -205,7 +274,7 @@
     if (groups.status === "fulfilled") {
       const list = groups.value.resourceGroups || [];
       options("resource-group", list.length ? "Choose an existing resource group" : "No resource groups available", list.map((group) => [group.name, `${group.name} · ${group.location}`]));
-      if (!list.length) errors.push("This subscription has no existing resource groups. Create one outside this app, then reload the subscription.");
+      if (!list.length) errors.push("This subscription has no existing resource groups. These are required only for resource-group-scoped templates.");
     } else {
       options("resource-group", "Could not load resource groups", []);
       errors.push(groups.reason.message);
@@ -215,6 +284,7 @@
       options("region", list.length ? "Choose a target region" : "No regions available", list);
       options("alternative-one", "None", list);
       options("alternative-two", "None", list);
+      applyConfiguredRegion();
       if (!list.length) errors.push("No regions were returned for this subscription.");
     } else {
       options("region", "Could not load regions", []);
@@ -228,6 +298,16 @@
   function resetSource() {
     state.sourceVersion++;
     state.sourceId = null;
+    state.templateScopes = {};
+    clearTimeout(state.regionTimer);
+    state.regionVersion++;
+    state.regionBusy = false;
+    state.configuredRegion = null;
+    state.configuredSource = "";
+    state.regionError = "";
+    state.regionManual = false;
+    state.overrideRegion = "";
+    $("region").value = "";
     options("template", "Inspect a source first", []);
     options("parameters", "No parameter file", []);
     warnings($("source-warnings"), []);
@@ -247,13 +327,16 @@
       const data = await api("/api/inspect", payload);
       if (version !== state.sourceVersion) return;
       const templates = data.templates || [];
-      warnings($("source-warnings"), [...(data.warnings || []), ...(skipped ? [`Skipped ${skipped} file(s) other than .bicep and .json. Terraform and .bicepparam are not supported.`] : [])]);
+      warnings($("source-warnings"), [...(data.warnings || []), ...(skipped ? [`Skipped ${skipped} file(s) other than .bicep, .bicepparam and .json. Terraform is not supported.`] : [])]);
       if (!data.sourceId || !templates.length) throw new Error("No supported template entrypoints were found. Choose a Bicep or ARM JSON source.");
       state.sourceId = data.sourceId;
+      state.templateScopes = data.templateScopes || {};
       options("template", "Choose a template entrypoint", templates.map((path) => [path, path]));
       if (templates.length === 1) $("template").value = templates[0];
+      else if (templates.includes("main.bicep")) $("template").value = "main.bicep";
       options("parameters", "No parameter file", (data.parameterFiles || []).map((path) => [path, path]));
       $("source-status").textContent = `${templates.length} template${templates.length === 1 ? "" : "s"} found in ${label}.`;
+      void detectConfiguredRegion();
     } catch (error) {
       if (version !== state.sourceVersion) return;
       message("source-error", error.message);
@@ -271,8 +354,8 @@
     event.target.value = "";
     if (!selected.length) return;
     void inspect(async () => {
-      const supported = selected.filter((file) => /\.(bicep|json)$/i.test(file.name));
-      if (!supported.length) throw new Error("Select at least one .bicep or .json file. Terraform and .bicepparam are not supported.");
+      const supported = selected.filter((file) => /\.(bicep|bicepparam|json)$/i.test(file.name));
+      if (!supported.length) throw new Error("Select .bicep, .bicepparam or .json files, including a template entry point. Terraform is not supported.");
       if (supported.length > 500) throw new Error("Uploads support at most 500 matching files. Choose a smaller folder or inspect a local path instead.");
       if (supported.reduce((total, file) => total + file.size, 0) > 12 * 1024 * 1024) {
         throw new Error("The selected source files exceed the 12 MiB request limit. Choose fewer files or inspect a local path instead.");
@@ -370,7 +453,8 @@
     const payload = {
       sourceId: state.sourceId, template: $("template").value,
       parametersFile: $("parameters").value || null,
-      subscription: $("subscription").value, resourceGroup: $("resource-group").value,
+      subscription: $("subscription").value,
+      resourceGroup: templateScope() === "resourceGroup" ? $("resource-group").value : null,
       region: $("region").value,
       alternatives: [$("alternative-one").value, $("alternative-two").value].filter(Boolean),
       locationParameter: $("location-parameter").value.trim(),
@@ -379,7 +463,7 @@
     state.run = { ...payload, regions: [payload.region, ...payload.alternatives] };
     $("results").replaceChildren();
     $("results-empty").hidden = true;
-    const scope = node("p", "hint", `Scope: ${payload.subscription} / ${payload.resourceGroup} · ${payload.template} · parameters: ${payload.parametersFile || "none"} · location parameter: ${payload.locationParameter} · ${payload.validationLevel} · regions: ${state.run.regions.join(", ")}`);
+    const scope = node("p", "hint", `Scope: ${payload.subscription}${payload.resourceGroup ? ` / ${payload.resourceGroup}` : " (subscription)"} · ${payload.template} · parameters: ${payload.parametersFile || "none"} · location parameter: ${payload.locationParameter} · ${payload.validationLevel} · regions: ${state.run.regions.join(", ")}`);
     scope.id = "run-scope";
     $("run-scope")?.remove();
     $("results").before(scope);
@@ -422,8 +506,26 @@
   });
   $("upload-files").addEventListener("change", upload);
   $("upload-folder").addEventListener("change", upload);
-  ["template", "parameters", "resource-group", ...regionIds, "validation-level"].forEach((id) => $(id).addEventListener("change", updateControls));
-  $("location-parameter").addEventListener("input", updateControls);
+  ["template", "parameters"].forEach((id) => $(id).addEventListener("change", () => { void detectConfiguredRegion(); }));
+  ["resource-group", "alternative-one", "alternative-two", "validation-level"].forEach((id) => $(id).addEventListener("change", updateControls));
+  $("region").addEventListener("change", () => {
+    state.regionManual = true;
+    state.overrideRegion = $("region").value;
+    updateControls();
+  });
+  $("use-configured-region").addEventListener("click", () => {
+    state.regionManual = false;
+    state.overrideRegion = "";
+    applyConfiguredRegion();
+    updateControls();
+  });
+  $("location-parameter").addEventListener("input", () => {
+    clearTimeout(state.regionTimer);
+    state.regionVersion++;
+    state.regionBusy = true;
+    updateControls();
+    state.regionTimer = setTimeout(() => { void detectConfiguredRegion(); }, 350);
+  });
   $("validate").addEventListener("click", () => { void validate(); });
   $("retry-job").addEventListener("click", () => {
     $("retry-job").hidden = true;
@@ -434,6 +536,7 @@
   });
   window.addEventListener("pagehide", () => {
     clearTimeout(state.jobTimer);
+    clearTimeout(state.regionTimer);
   });
   void checkStatus();
 })();
