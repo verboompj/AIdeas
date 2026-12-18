@@ -6,7 +6,9 @@
 
 ## Reflection
 
-I feel less and less useful. My knowledge and experience have long been a source of pride. They are part of what I bring to the table, but also part of how I see myself. Now, they feel less and less relevant.
+In my professional life as an SE for Azure Cloud & AI, I take time to reflect every now and then. Not just on the technology and how it is changing, but on my own place in that change. Lately, that reflection has become more personal.
+
+I find myself wondering how the value of my contribution is changing. My knowledge and experience have long been a source of pride. They are part of what I bring to the table, but also part of how I see myself. Lately, I have felt less certain about where they make a difference.
 
 My world has been changing constantly, and I have learned to adapt to a new reality almost every year. Change itself is not new to me. What feels different now is that what I bring to the table no longer seems to be valued as much.
 
